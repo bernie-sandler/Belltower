@@ -26,12 +26,12 @@
   "devDependencies": {
     "@tt/shared": "*",
     "@types/better-sqlite3": "^9.6.0",
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.4",
     "@types/yauzl": "^3.4.0",
     "@types/yazl": "^3.3.1",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   }
 }
