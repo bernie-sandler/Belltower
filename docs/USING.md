@@ -270,3 +270,18 @@ admins.
 | `Space`, arrows, `Space` | Move the focused card |
 | `Enter` | Accept the Mark done dialog |
 | `Ctrl/⌘ + Enter` | Save the description or work-log note you're editing |
+
+In a field that takes Markdown (descriptions, work-log notes, resolution notes, templates), these format the selected
+text, or the line the cursor is on. Pressing one again takes the formatting off, and the field's own `Ctrl/⌘ + Z`
+undoes it like typing. Hover **Markdown supported** above a description to see them.
+
+| Key | |
+|---|---|
+| `Ctrl/⌘ + B` | **Bold** |
+| `Ctrl/⌘ + I` | *Italic* |
+| `Ctrl/⌘ + E` | `Code` |
+| `Ctrl/⌘ + K` | Link (a selected web address becomes the link's target) |
+| `Ctrl/⌘ + Shift + X` | ~~Strikethrough~~ |
+| `Ctrl/⌘ + Shift + 8` | Bulleted list |
+| `Ctrl/⌘ + Shift + 7` | Numbered list |
+| `Ctrl/⌘ + Shift + .` | Quote |
