@@ -285,6 +285,8 @@ admins.
 | `Space`, arrows, `Space` | Move the focused card |
 | `Enter` | Accept the Mark done dialog |
 | `Ctrl/⌘ + Enter` | Save the description or work-log note you're editing |
+| `Ctrl/⌘ + Z` | Undo your last change (outside a text field) |
+| `Ctrl/⌘ + Shift + Z` or `Ctrl + Y` | Redo it |
 
 In a field that takes Markdown (descriptions, work-log notes, resolution notes, templates), these format the selected
 text, or the line the cursor is on. Pressing one again takes the formatting off, and the field's own `Ctrl/⌘ + Z`
@@ -300,3 +302,21 @@ undoes it like typing. Hover **Markdown supported** above a description to see t
 | `Ctrl/⌘ + Shift + 8` | Bulleted list |
 | `Ctrl/⌘ + Shift + 7` | Numbered list |
 | `Ctrl/⌘ + Shift + .` | Quote |
+
+### Undo
+
+`Ctrl/⌘ + Z` takes back your last change in this browser tab: a new card or ticket, an edit to a card's fields,
+a move, a delete, an archive or a restore. `Ctrl/⌘ + Shift + Z` (or `Ctrl + Y`) does it
+again. A toast says what was undone.
+
+- It remembers your last 20 changes in this tab, and forgets them when you reload.
+- Undoing a new card moves it to Trash; redo brings it back with the same ticket number. Notifications it already
+  sent (Discord, the bell) aren't taken back.
+- An edit can't be undone once the card has changed since, on another device say: the toast tells you.
+- Moves in and out of Done can be undone too, but a card put back in Done gets a new completion time and loses its
+  resolution.
+- Undoing a move of several cards puts them back one block at a time. If the board changed meanwhile and one block
+  can't go back, the others stay where undo put them.
+- Comments, checklists, attachments, links and **Mark done** aren't undoable.
+- In a text field, `Ctrl/⌘ + Z` undoes your typing instead. With a menu or dialog open it does nothing; with a card
+  open it works.
