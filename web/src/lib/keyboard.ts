@@ -5,10 +5,13 @@
 //  - Letter shortcuts ('n' = new card in Triage) only fire on the bare board: never while
 //    typing, with Ctrl/Meta/Alt held, during IME composition, while dragging, or with a layer open.
 //  - '/' opens Search; Shift+N opens Add ticket.
+//  - Ctrl/⌘+Z undoes your last change, Ctrl/⌘+Shift+Z or Ctrl+Y redoes it (lib/undo.ts): not while
+//    typing (the field's own undo wins), dragging, or with a menu or dialog open; the card view is fine.
 
 import { useEffect, useRef } from 'react';
 import { isDragging } from './dragging';
-import { closeTopLayer, hasLayers } from './layers';
+import { closeTopLayer, hasHistoryLayers, hasLayers } from './layers';
+import { redo, undo } from './undo';
 
 type Handler = () => void;
 const handlers = new Map<string, Handler[]>();
@@ -37,6 +40,14 @@ function onKeyDown(e: KeyboardEvent): void {
     return;
   }
 
+  const undoKey = undoAction(e);
+  if (undoKey) {
+    if (isEditableTarget(e.target) || hasHistoryLayers()) return;
+    e.preventDefault();
+    void (undoKey === 'undo' ? undo() : redo());
+    return;
+  }
+
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (isEditableTarget(e.target)) return;
   if (hasLayers()) return;
@@ -49,6 +60,15 @@ function onKeyDown(e: KeyboardEvent): void {
     e.preventDefault();
     handler();
   }
+}
+
+/** Ctrl/⌘+Z → undo; Ctrl/⌘+Shift+Z or Ctrl+Y → redo. By the letter typed, or its key on layouts without Latin letters. */
+function undoAction(e: KeyboardEvent): 'undo' | 'redo' | null {
+  if (e.altKey || e.ctrlKey === e.metaKey) return null; // exactly one of Ctrl and ⌘
+  const letter = /^[a-z]$/i.test(e.key) ? e.key.toLowerCase() : e.code === 'KeyZ' ? 'z' : e.code === 'KeyY' ? 'y' : '';
+  if (letter === 'z') return e.shiftKey ? 'redo' : 'undo';
+  if (letter === 'y' && e.ctrlKey && !e.shiftKey) return 'redo';
+  return null;
 }
 
 let installed = false;
