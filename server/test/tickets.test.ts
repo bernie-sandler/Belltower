@@ -283,6 +283,17 @@ describe('Add ticket: creating', () => {
     expect(listActivity(t.ctx, card.id).find((e) => e.type === 'created')!.data).toMatchObject({ via: 'Add ticket' });
   });
 
+  it('assigns the ticket as it is created', async () => {
+    const c = await setup();
+    const me = (await c('GET', '/api/me')).json();
+    const card = (await c('POST', '/api/tickets', { title: 'Swap the fan', assigneeId: me.id })).json();
+    expect(card.assigneeId).toBe(me.id);
+    expect(listActivity(t.ctx, card.id).find((e) => e.type === 'assigned')!.data).toMatchObject({ from: null, to: me.id });
+    const nobody = await c('POST', '/api/tickets', { title: 'Nobody', assigneeId: 99999 });
+    expect(nobody.statusCode).toBeGreaterThanOrEqual(400);
+    expect(nobody.statusCode).toBeLessThan(500);
+  });
+
   it('validates the body', async () => {
     const c = await setup();
     expect((await c('POST', '/api/tickets', { title: '' })).statusCode).toBe(400);

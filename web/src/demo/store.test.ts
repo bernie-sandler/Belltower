@@ -292,6 +292,13 @@ describe('checklist item marks', () => {
 });
 
 describe('people', () => {
+  it('Add ticket assigns the new ticket, like the server', () => {
+    const store = makeStore();
+    const jordan = ok<UserInfo[]>(call(store, 'GET', '/api/users')).find((u) => u.username === 'jordan')!;
+    const card = ok<CardDetail>(call(store, 'POST', '/api/tickets', { title: 'Swap the fan', assigneeId: jordan.id }));
+    expect(card.assigneeId).toBe(jordan.id);
+  });
+
   it('seeds the owner (the visitor) and two more people; any login signs in as the owner', () => {
     const store = makeStore();
     expect(ok<MeResponse>(call(store, 'GET', '/api/me'))).toMatchObject({ username: 'admin', isOwner: true, role: 'admin', passwordManagedByEnv: false });
