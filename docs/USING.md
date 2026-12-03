@@ -12,7 +12,15 @@ Moving a card:
 - **Drag it** with the mouse, or long-press and drag on a phone.
 - **Keyboard:** focus a card, press `Space` to pick it up, use the arrow keys, and press `Space` again to drop it.
   Screen readers announce each step.
-- **Move to…** in the card (or its **⋯** menu) picks a column and puts the card at the top or bottom.
+- **Move to…** in the card (or its menu) picks a column and puts the card at the top or bottom.
+
+**Right-click a card** for its menu: Open, Move to…, Select, Archive (in Done) and Delete. With the keyboard, focus a
+card and press the `Menu` key or `Shift+F10`. On a touch screen, the card's **⋯** button opens the same menu.
+
+**Several cards at once:** `Ctrl`-click (`⌘`-click on a Mac) cards to select them, or choose **Select** in a card's
+menu. A bar at the bottom shows how many are selected. Drag any selected card and they all move together, in board
+order. **Move to…** in the bar (or "Move N cards to…" in a selected card's menu) does the same. `Esc` or **Clear**
+drops the selection.
 
 The filter bar narrows the board by text, label, priority, severity, due date or (with [Teams](#teams) on) assignee.
 
@@ -49,6 +57,9 @@ blocked).
 Tickets whose work card is in another column sit under a folder header. **Drag the header** to another column and
 all its tickets move with it, folded or not. On a phone, long-press it first. With the keyboard, focus it, press
 `Space`, use the left and right arrow keys, and press `Space` again to drop it.
+
+Move a work card to another column (outside Done) while some of its open tickets sit elsewhere, and a message offers
+to bring them along: **Move them** puts them under it.
 
 A folder moves all at once or not at all. If one ticket is blocked and you're dragging into Done, or one went to the
 Trash on another device, nothing moves and a message tells you which. With a filter on, only the tickets you can see
@@ -266,7 +277,9 @@ admins.
 | `n` | New card in Triage |
 | `Shift+N` | Add ticket |
 | `/` | Search |
-| `Esc` | Close the top menu, dialog or card |
+| `Esc` | Close the top menu, dialog or card; with nothing open, clear the card selection |
+| `Ctrl/⌘ + click` | Select or deselect a card |
+| `Menu` or `Shift+F10` | Open the focused card's menu |
 | `Space`, arrows, `Space` | Move the focused card |
 | `Enter` | Accept the Mark done dialog |
 | `Ctrl/⌘ + Enter` | Save the description or work-log note you're editing |

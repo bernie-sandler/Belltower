@@ -4,7 +4,8 @@
 import { ArrowDownToLine, ArrowLeft, ArrowUpToLine, ChevronRight, CircleCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { blockedCompletionMessage, bottomAnchor, completionBlocked, currentAnchor, groupCards, sortedColumns, useBoard } from '../../api/board';
-import { useMoveCard } from '../../api/cards';
+import { useMoveCard, useMoveCards } from '../../api/cards';
+import { useOfferChildren } from '../board/useOfferChildren';
 import { useShell } from '../shell/ShellContext';
 import { cls } from '../../lib/cls';
 import { toast } from '../../lib/toast';
@@ -14,14 +15,22 @@ import { CompleteWorkDialog } from './CompleteWorkDialog';
 import { ResolveDialog } from './ResolveDialog';
 
 interface Props {
+  /** The card to move, or the first of `cardIds`. */
   cardId: number;
+  /** Several cards (a board selection), in board order: moved together as one block. */
+  cardIds?: number[];
   onClose: () => void;
+  /** After a move was sent. */
+  onMoved?: () => void;
 }
 
-export function MoveToSheet({ cardId, onClose }: Props) {
+export function MoveToSheet({ cardId, cardIds, onClose, onMoved }: Props) {
   const { data: board } = useBoard();
   const moveCard = useMoveCard();
+  const moveCards = useMoveCards();
+  const offerChildren = useOfferChildren();
   const shell = useShell();
+  const many = cardIds && cardIds.length > 1 ? cardIds : null;
   const [selected, setSelected] = useState<number | null>(null);
   const [askingDone, setAskingDone] = useState(false);
   const topRef = useRef<HTMLButtonElement>(null);
@@ -54,7 +63,36 @@ export function MoveToSheet({ cardId, onClose }: Props) {
   const doneColumn = columns.find((c) => c.role === 'done');
   const selectedColumn = columns.find((c) => c.id === selected);
 
+  function moveMany(ids: number[], toColumnId: number, where: 'top' | 'bottom') {
+    if (!board) return;
+    const moving = new Set(ids);
+    const rest = (groups.get(toColumnId) ?? []).filter((c) => c.id > 0 && !moving.has(c.id));
+    const afterCardId = where === 'top' ? null : (rest[rest.length - 1]?.id ?? null);
+    const blocked = ids.map((id) => completionBlocked(board, id, toColumnId)).find((m) => m !== null);
+    onClose();
+    if (blocked) {
+      toast(blocked, { kind: 'warning' });
+      return;
+    }
+    const target = columns.find((c) => c.id === toColumnId);
+    const changedColumn = ids.filter((id) => board.cards.find((c) => c.id === id)?.columnId !== toColumnId);
+    // mutateAsync, not mutate's callbacks: this sheet has closed by the time the move finishes.
+    // A failure is toasted by useMoveCards itself.
+    moveCards.mutateAsync({ cardIds: ids, toColumnId, afterCardId }).then(
+      () => {
+        toast(`Moved ${ids.length} cards to ${target?.name ?? 'column'}`, { kind: 'success', durationMs: 2500 });
+        offerChildren(changedColumn, toColumnId);
+      },
+      () => {},
+    );
+    onMoved?.();
+  }
+
   function move(toColumnId: number, where: 'top' | 'bottom') {
+    if (many) {
+      moveMany(many, toColumnId, where);
+      return;
+    }
     if (!board || !tile) return;
     const afterCardId = where === 'top' ? null : bottomAnchor(board, toColumnId, cardId);
     const unchanged = toColumnId === tile.columnId && afterCardId === currentAnchor(board, cardId);
@@ -65,9 +103,17 @@ export function MoveToSheet({ cardId, onClose }: Props) {
       toast(blocked, { kind: 'warning' });
       return;
     }
-    moveCard.mutate({ cardId, toColumnId, afterCardId });
+    const changedColumn = toColumnId !== tile.columnId;
+    // As above: the sheet is gone when the move finishes. Failures are toasted by the hook.
+    moveCard.mutateAsync({ cardId, toColumnId, afterCardId }).then(
+      () => {
+        if (changedColumn) offerChildren([cardId], toColumnId);
+      },
+      () => {},
+    );
+    onMoved?.();
     const target = columns.find((c) => c.id === toColumnId);
-    if (toColumnId === tile.columnId) return;
+    if (!changedColumn) return;
     if (target?.role === 'done') {
       toast(`Moved to ${target.name}`, { kind: 'success', action: { label: 'Add resolution', onClick: () => shell.openResolution(cardId) } });
     } else {
@@ -95,7 +141,7 @@ export function MoveToSheet({ cardId, onClose }: Props) {
 
   return (
     <Modal
-      title={selectedColumn ? `Move to ${selectedColumn.name}` : 'Move card'}
+      title={selectedColumn ? `Move to ${selectedColumn.name}` : many ? `Move ${many.length} cards` : 'Move card'}
       variant="sheet"
       size="sm"
       onClose={onClose}
@@ -120,7 +166,7 @@ export function MoveToSheet({ cardId, onClose }: Props) {
           </>
         ) : (
           <>
-            {doneColumn && tile.columnId !== doneColumn.id && (
+            {!many && doneColumn && tile.columnId !== doneColumn.id && (
               <>
                 <button
                   type="button"
@@ -135,7 +181,7 @@ export function MoveToSheet({ cardId, onClose }: Props) {
             )}
             <ul ref={listRef} className="move-columns" aria-label="Columns">
               {columns.map((c) => {
-                const current = c.id === tile.columnId;
+                const current = !many && c.id === tile.columnId;
                 const count = (groups.get(c.id) ?? []).length;
                 return (
                   <li key={c.id}>
