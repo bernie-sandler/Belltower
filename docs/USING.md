@@ -16,6 +16,10 @@ Moving a card:
 
 The filter bar narrows the board by text, label, priority, severity, due date or (with [Teams](#teams) on) assignee.
 
+The board and an open card stay current by themselves: a change made in another browser, through the API or on the
+submit page shows up within a moment, without a reload. (Behind a proxy that holds the stream back, it can take up
+to a minute; see [Remote access](REMOTE-ACCESS.md).)
+
 Done shows the 50 most recently finished cards. Older ones are a click away (**Show N older cards**), and **Archive
 all cards…** in the column menu clears Done out completely. Archived cards stay searchable.
 
