@@ -151,6 +151,8 @@ function LabelRow({ label, index, count, onMove, onDelete }: RowProps) {
   const editingRef = useRef(false);
   // Same for the palette: a blur fired as it closes must not save a stale preview color.
   const paletteRef = useRef(false);
+  // The preview as of now: a hex field's blur sets it in the same event the palette's blur saves it.
+  const colorDraftRef = useRef(label.color);
 
   function start() {
     setDraft(label.name);
@@ -177,6 +179,7 @@ function LabelRow({ label, index, count, onMove, onDelete }: RowProps) {
 
   function toggleColors() {
     setColorDraft(label.color);
+    colorDraftRef.current = label.color;
     paletteRef.current = !colorOpen;
     setColorOpen(!colorOpen);
   }
@@ -186,10 +189,11 @@ function LabelRow({ label, index, count, onMove, onDelete }: RowProps) {
     update.mutate({ id: label.id, patch: { color: hex } }, { onError: (err) => setError(errorMessage(err)) });
   }
 
-  // Tap/click/Enter picks a color and closes the palette; arrowing through it only previews the
-  // color, which is saved when focus leaves the palette.
+  // Tap/click/Enter or a color chosen in the picker saves it and closes the palette; arrowing
+  // through it or typing only previews the color, which is saved when focus leaves the palette.
   function pickColor(hex: string, via: 'pointer' | 'keyboard') {
     setColorDraft(hex);
+    colorDraftRef.current = hex;
     if (via === 'keyboard') return;
     paletteRef.current = false;
     setColorOpen(false);
@@ -263,7 +267,7 @@ function LabelRow({ label, index, count, onMove, onDelete }: RowProps) {
       {colorOpen && (
         <div
           onBlur={(e) => {
-            if (paletteRef.current && !e.currentTarget.contains(e.relatedTarget as Node | null)) saveColor(colorDraft);
+            if (paletteRef.current && !e.currentTarget.contains(e.relatedTarget as Node | null)) saveColor(colorDraftRef.current);
           }}
         >
           <ColorSwatches value={colorDraft} onChange={pickColor} label={`Color for “${label.name}”`} />
