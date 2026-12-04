@@ -35,7 +35,8 @@ Inside a card you'll find:
 - **Attachments.** Drag files in, paste a screenshot, or pick a file. Images show inline and logs open in a viewer.
 - **Linked cards:** "related to", "blocks" or "blocked by". A card that's blocked by an open card moves to
   Blocked/Waiting by itself, and it can't be marked done until the blocker is.
-- **Labels**, managed from the main menu.
+- **Labels**, managed from the main menu. Pick a color from the palette, or any other color with the picker or as
+  `#hex` / `rgb(r, g, b)`; the label's text switches to light or dark to stay readable.
 
 ### Work cards
 
