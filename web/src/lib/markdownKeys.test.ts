@@ -7,13 +7,15 @@ function run(marked: string, action: MarkdownAction): string {
   let text: string;
   let start: number;
   let end: number;
+  // Each string has one marker: cut it out where it is.
   if (caret >= 0) {
-    text = marked.replace('|', '');
+    text = marked.slice(0, caret) + marked.slice(caret + 1);
     start = end = caret;
   } else {
     start = marked.indexOf('[');
-    end = marked.indexOf(']') - 1;
-    text = marked.replace('[', '').replace(']', '');
+    const close = marked.indexOf(']');
+    end = close - 1;
+    text = marked.slice(0, start) + marked.slice(start + 1, close) + marked.slice(close + 1);
   }
   const e = markdownEdit(text, start, end, action);
   const out = text.slice(0, e.from) + e.insert + text.slice(e.to);
