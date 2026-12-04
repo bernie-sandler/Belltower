@@ -90,8 +90,8 @@ bell, which shows (to admins) only while the submit page is on, and lists nothin
 
 ## Who has what
 
-*With [Teams](#teams) on.* A card can be **assigned** to one person: pick them under **Assignee** in the card, or press
-**Assign to me**. Their initials show on the card's tile (hover for the full name). Deactivated people can't be given
+*With [Teams](#teams) on.* A card can be **assigned** to one person: pick them under **Assignee** in the card (or in the
+**Add ticket** form, to assign it as it's created), or press **Assign to me**. Their initials show on the card's tile (hover for the full name). Deactivated people can't be given
 cards; one who still has a card keeps it until someone changes it.
 
 Two pages in the top bar sort out the work:
