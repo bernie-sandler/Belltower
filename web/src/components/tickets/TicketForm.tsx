@@ -20,7 +20,7 @@ import { useTeams } from '../../api/config';
 import { sortedLabels } from '../../api/labels';
 import { AssigneeSelect } from '../assignees/AssigneeSelect';
 import { AutoGrowTextarea } from '../common/AutoGrowTextarea';
-import { Markdown } from '../common/Markdown';
+import { Markdown, MarkdownHint } from '../common/Markdown';
 import { PriorityHelper } from '../card/CardFields';
 import { LevelPicker } from '../card/LevelPicker';
 import { PRIORITY_OPTIONS, SEVERITY_OPTIONS } from '../card/levelOptions';
@@ -332,7 +332,7 @@ export function TicketForm({ fields, onChange, suggestion, columns, labels, work
           <button type="button" role="tab" aria-selected={preview} className="editor-tab" onClick={() => setPreview(true)}>
             Preview
           </button>
-          <span className="editor-hint muted">Markdown supported</span>
+          <MarkdownHint />
         </div>
         {preview ? (
           fields.description.trim() ? (
@@ -344,6 +344,7 @@ export function TicketForm({ fields, onChange, suggestion, columns, labels, work
           <AutoGrowTextarea
             className="input description-input"
             aria-label="Description"
+            markdown
             placeholder="Details, error messages, what you tried…"
             rows={6}
             maxLength={LIMITS.description}

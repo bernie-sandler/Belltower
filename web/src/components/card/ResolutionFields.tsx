@@ -57,6 +57,7 @@ export function ResolutionFields({ value, onChange, onSubmit, disabled }: Props)
         <AutoGrowTextarea
           className="input resolution-note"
           rows={2}
+          markdown
           maxLength={LIMITS.description}
           value={value.note}
           disabled={disabled}

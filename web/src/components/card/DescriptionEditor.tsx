@@ -13,7 +13,7 @@ import { conflictCard } from '../../api/errors';
 import { clearDraft, loadDraft, saveDraft } from '../../lib/drafts';
 import { toast } from '../../lib/toast';
 import { AutoGrowTextarea } from '../common/AutoGrowTextarea';
-import { Markdown } from '../common/Markdown';
+import { Markdown, MarkdownHint } from '../common/Markdown';
 
 interface Props {
   card: CardDetail;
@@ -156,7 +156,7 @@ export function DescriptionEditor({ card, readOnly = false, onDirtyChange }: Pro
             <button type="button" role="tab" aria-selected={preview} className="editor-tab" onClick={() => setPreview(true)}>
               Preview
             </button>
-            <span className="editor-hint muted">Markdown supported</span>
+            <MarkdownHint />
           </div>
           {preview ? (
             draft.trim() ? (
@@ -169,6 +169,7 @@ export function DescriptionEditor({ card, readOnly = false, onDirtyChange }: Pro
             ref={textRef}
             className="input description-input"
             aria-label="Description"
+            markdown
             placeholder="Add a more detailed description…"
             rows={6}
             maxLength={LIMITS.description}
