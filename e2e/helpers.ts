@@ -95,6 +95,8 @@ export function tileByTitle(page: Page, title: string) {
 
 /** Drags a card onto another column with real pointer moves (dnd-kit needs several steps). */
 export async function dragTo(page: Page, from: ReturnType<Page['locator']>, to: ReturnType<Page['locator']>) {
+  // A long column (cards left by earlier tests) can push the card below the fold, where the mouse can't reach it.
+  await from.scrollIntoViewIfNeeded();
   const a = await from.boundingBox();
   const b = await to.boundingBox();
   if (!a || !b) throw new Error('drag target not visible');

@@ -13,6 +13,11 @@ import { useLayer } from '../../lib/layers';
 
 export interface PopoverProps {
   anchor: HTMLElement;
+  /**
+   * Open at this viewport point instead of next to the anchor (a right-click menu). The anchor
+   * still gets focus back on close, and its scrolling still closes the panel.
+   */
+  point?: { x: number; y: number } | null;
   onClose: () => void;
   children: ReactNode;
   placement?: 'bottom-start' | 'bottom-end' | 'bottom-center';
@@ -30,6 +35,7 @@ const GAP = 4;
 
 export function Popover({
   anchor,
+  point,
   onClose,
   children,
   placement = 'bottom-start',
@@ -55,7 +61,9 @@ export function Popover({
       const el = ref.current;
       if (!el) return;
       el.style.maxHeight = '';
-      const a = anchor.getBoundingClientRect();
+      const a = point
+        ? { left: point.x, right: point.x, top: point.y, bottom: point.y, width: 0 }
+        : anchor.getBoundingClientRect();
       const vw = document.documentElement.clientWidth || window.innerWidth;
       const vh = window.innerHeight;
       const w = el.offsetWidth;
@@ -66,8 +74,9 @@ export function Popover({
       const height = Math.min(h, maxHeight);
       const placeBelow = height <= below || below >= above;
       const top = placeBelow ? a.bottom + GAP : Math.max(MARGIN, a.top - GAP - height);
-      let left =
-        placement === 'bottom-end' ? a.right - w : placement === 'bottom-center' ? a.left + a.width / 2 - w / 2 : a.left;
+      let left = a.left;
+      if (!point && placement === 'bottom-end') left = a.right - w;
+      else if (!point && placement === 'bottom-center') left = a.left + a.width / 2 - w / 2;
       left = Math.max(MARGIN, Math.min(left, vw - w - MARGIN));
       el.style.top = `${Math.round(top)}px`;
       el.style.left = `${Math.round(left)}px`;
@@ -76,7 +85,7 @@ export function Popover({
     place();
     window.addEventListener('resize', place);
     return () => window.removeEventListener('resize', place);
-  }, [anchor, placement]);
+  }, [anchor, placement, point]);
 
   // Focus in on open; give focus back to the anchor on close if it was inside.
   useEffect(() => {
