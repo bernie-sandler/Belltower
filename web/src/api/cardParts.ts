@@ -382,16 +382,3 @@ export function useUploadAttachments(cardId: number) {
   });
 }
 
-// ---- archive ----
-
-export function useArchiveCard() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (id: number) => api.post<CardDetail>(`/api/cards/${id}/archive`),
-    onSuccess: (card) => {
-      applyCardDetail(qc, card);
-      invalidateActivity(qc, card.id);
-      void qc.invalidateQueries({ queryKey: qk.cardLists });
-    },
-  });
-}
