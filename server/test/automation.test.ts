@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { listActivity } from '../src/services/activity';
-import { createCard, getCard, updateCard } from '../src/services/cards';
+import { bulkCards, createCard, deleteCard, getCard, updateCard } from '../src/services/cards';
 import type { AppEvent } from '../src/services/context';
 import { createLink } from '../src/services/links';
 import { DIGEST_RETRY_MS, Notifier } from '../src/services/notify';
@@ -288,6 +288,22 @@ describe('Discord notifications', () => {
     expect(raised).toHaveLength(3);
     for (const e of raised) await notifier.handle(t.ctx, e);
     expect(sent.map((x) => x.body.embeds[0]!.description)).toEqual(['Raised to P0 Critical']);
+  });
+
+  it('sends no "raised" alert for a bulk change that rolled back', async () => {
+    configure();
+    const events: AppEvent[] = [];
+    t.ctx.emit = (e) => events.push(e);
+    const a = createCard(t.ctx, { title: 'Fans loud', priority: 'low' });
+    const gone = createCard(t.ctx, { title: 'Trashed elsewhere', priority: 'low' });
+    deleteCard(t.ctx, gone.id);
+    // The first card is raised, then the trashed one fails the batch: nothing changed.
+    expect(() => bulkCards(t.ctx, { op: 'update', updates: [{ id: a.id, priority: 'critical' }, { id: gone.id, priority: 'critical' }] })).toThrow();
+    expect(getCard(t.ctx, a.id).priority).toBe('low');
+    const raised = events.filter((x) => x.type === 'card_raised');
+    expect(raised).toHaveLength(1); // emitted before the rollback
+    for (const e of raised) await notifier.handle(t.ctx, e);
+    expect(sent).toEqual([]);
   });
 
   it('sends the daily summary once, after the chosen time', async () => {

@@ -173,8 +173,15 @@ const UNDOABLE_FIELDS: Partial<Record<keyof CardPatch, string>> = {
   assigneeId: 'assignee',
 };
 
+/**
+ * The newest copy of a card this tab has: its card view, or its board tile. A card view nobody has
+ * open isn't refreshed by live updates, so it can fall behind the board; the higher version wins.
+ */
 function cachedCard(qc: QueryClient, id: number): Partial<CardDetail> | undefined {
-  return qc.getQueryData<CardDetail>(qk.card(id)) ?? qc.getQueryData<BoardResponse>(qk.board)?.cards.find((c) => c.id === id);
+  const detail = qc.getQueryData<CardDetail>(qk.card(id));
+  const tile = qc.getQueryData<BoardResponse>(qk.board)?.cards.find((c) => c.id === id);
+  if (detail && tile) return tile.version > detail.version ? tile : detail;
+  return detail ?? tile;
 }
 
 /** The patch that puts back what `patch` changes, or null when it can't be undone (or changes nothing). */
@@ -910,7 +917,12 @@ export function bulkCardsMutation(qc: QueryClient, undoable: boolean) {
       return { before, after, changing };
     },
     onSuccess: (res, body, context) => {
-      for (const card of res.cards) applyCardDetail(qc, card);
+      // The board, plus card views already cached: no new cache for every card of a big batch,
+      // which nothing would keep up to date.
+      for (const card of res.cards) {
+        if (qc.getQueryData(qk.card(card.id)) !== undefined) qc.setQueryData(qk.card(card.id), card);
+      }
+      setBoard(qc, (b) => res.cards.reduce(applyCardToBoard, b));
       if (undoable && context && context.changing.length > 0) recordBulk(qc, body, context.changing, context.before, context.after);
       void qc.invalidateQueries({ queryKey: qk.cardLists });
       void qc.invalidateQueries({ queryKey: qk.activities });

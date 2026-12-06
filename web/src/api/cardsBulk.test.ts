@@ -75,6 +75,17 @@ describe('bulk changes and undo', () => {
   });
 });
 
+describe('stale card views', () => {
+  it('undo reads the board when a card view in the cache is older', async () => {
+    // A card view opened earlier, at version 1 and Medium; the board has since seen version 3, Low.
+    qc.setQueryData(qk.card(1), { ...tile(1, { priority: 'medium' }), version: 1 });
+    qc.setQueryData<BoardResponse>(qk.board, (b) => ({ ...b!, cards: b!.cards.map((c) => (c.id === 1 ? { ...c, version: 3 } : c)) }));
+    await runMutation(qc, bulkCardsMutation(qc, true), { op: 'update', updates: [{ id: 1, priority: 'high' }] });
+    await undo();
+    expect(sent.at(-1)).toEqual({ op: 'update', updates: [{ id: 1, priority: 'low' }] });
+  });
+});
+
 describe('allHaveLabel', () => {
   it('is true only when every card carries the label', () => {
     expect(allHaveLabel([{ labelIds: [1, 2] }, { labelIds: [2] }], 2)).toBe(true);
