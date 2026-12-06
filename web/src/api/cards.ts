@@ -1,5 +1,5 @@
 import { mutationOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import type { ActivityEntry, BoardResponse, CardDetail, MoveCardResponse, MoveCardsResponse, UpdateCardBody } from '@tt/shared';
+import type { ActivityEntry, BoardResponse, BulkCardsBody, BulkCardsResponse, CardDetail, MoveCardResponse, MoveCardsResponse, UpdateCardBody } from '@tt/shared';
 import { toast } from '../lib/toast';
 import { CannotUndo, recordUndo, runMutation } from '../lib/undo';
 import {
@@ -173,8 +173,15 @@ const UNDOABLE_FIELDS: Partial<Record<keyof CardPatch, string>> = {
   assigneeId: 'assignee',
 };
 
+/**
+ * The newest copy of a card this tab has: its card view, or its board tile. A card view nobody has
+ * open isn't refreshed by live updates, so it can fall behind the board; the higher version wins.
+ */
 function cachedCard(qc: QueryClient, id: number): Partial<CardDetail> | undefined {
-  return qc.getQueryData<CardDetail>(qk.card(id)) ?? qc.getQueryData<BoardResponse>(qk.board)?.cards.find((c) => c.id === id);
+  const detail = qc.getQueryData<CardDetail>(qk.card(id));
+  const tile = qc.getQueryData<BoardResponse>(qk.board)?.cards.find((c) => c.id === id);
+  if (detail && tile) return tile.version > detail.version ? tile : detail;
+  return detail ?? tile;
 }
 
 /** The patch that puts back what `patch` changes, or null when it can't be undone (or changes nothing). */
@@ -790,6 +797,142 @@ function archiveCardMutation(qc: QueryClient, undoable: boolean) {
       applyCardDetail(qc, card);
       invalidateActivity(qc, card.id);
       void qc.invalidateQueries({ queryKey: qk.cardLists });
+    },
+  });
+}
+
+// ---- bulk (the selection bar) ----
+
+type BulkUpdate = Extract<BulkCardsBody, { op: 'update' }>['updates'][number];
+type BulkFields = Omit<BulkUpdate, 'id'>;
+
+const bulkIds = (body: BulkCardsBody): number[] => (body.op === 'update' ? body.updates.map((u) => u.id) : body.cardIds);
+const cardsText = (n: number) => (n === 1 ? '1 card' : `${n} cards`);
+
+/** What `body` sets on one card, as the fields an update would send (labels: the card's new set). */
+function bulkFieldsFor(qc: QueryClient, body: BulkCardsBody, id: number): BulkFields | null {
+  if (body.op === 'update') {
+    const { id: _id, ...fields } = body.updates.find((u) => u.id === id)!;
+    return fields;
+  }
+  if (body.op !== 'label') return null;
+  const now = cachedCard(qc, id)?.labelIds ?? [];
+  return { labelIds: body.add ? [...new Set([...now, body.labelId])] : now.filter((l) => l !== body.labelId) };
+}
+
+/** The fields of `fields` as the card holds them now (for undo), or null if this tab doesn't know the card. */
+function bulkBefore(qc: QueryClient, id: number, fields: BulkFields): BulkFields | null {
+  const card = cachedCard(qc, id);
+  if (!card) return null;
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(fields)) {
+    if (!(k in card)) return null;
+    out[k] = card[k as keyof CardDetail];
+  }
+  return out as BulkFields;
+}
+
+function bulkLabel(body: BulkCardsBody, n: number): string {
+  switch (body.op) {
+    case 'delete':
+      return `deleted ${cardsText(n)}`;
+    case 'archive':
+      return `archived ${cardsText(n)}`;
+    case 'undelete':
+      return `restored ${cardsText(n)} from Trash`;
+    case 'restore':
+      return `restored ${cardsText(n)} from the archive`;
+    case 'label':
+      return `changed the labels of ${cardsText(n)}`;
+    case 'update': {
+      const keys = new Set(body.updates.flatMap((u) => Object.keys(u).filter((k) => k !== 'id')));
+      const names = [...keys].map((k) => UNDOABLE_FIELDS[k as keyof CardPatch] ?? k);
+      return `changed the ${names.join(' and ')} of ${cardsText(n)}`;
+    }
+  }
+}
+
+/** One undo entry for the whole batch. Edits put each card back only while it still holds what the batch set. */
+function recordBulk(qc: QueryClient, body: BulkCardsBody, ids: number[], before: Map<number, BulkFields>, after: Map<number, BulkFields>): void {
+  const replay = (b: BulkCardsBody) => runMutation(qc, bulkCardsMutation(qc, false), b);
+  const opposite = { delete: 'undelete', undelete: 'delete', archive: 'restore', restore: 'archive' } as const;
+  let undo: () => Promise<unknown>;
+  let redo: () => Promise<unknown>;
+  if (body.op === 'update' || body.op === 'label') {
+    const updates = (from: Map<number, BulkFields>) => ids.map((id) => ({ id, ...from.get(id)! }));
+    const check = (expected: Map<number, BulkFields>, verb: 'undo' | 'redo') => {
+      for (const id of ids) checkFields(qc, id, expected.get(id)! as CardPatch, verb);
+    };
+    undo = () => {
+      check(after, 'undo');
+      return replay({ op: 'update', updates: updates(before) });
+    };
+    redo = () => {
+      check(before, 'redo');
+      return replay({ op: 'update', updates: updates(after) });
+    };
+  } else {
+    undo = () => replay({ op: opposite[body.op], cardIds: [...ids] });
+    redo = () => replay({ op: body.op, cardIds: [...ids] });
+  }
+  recordUndo({ label: bulkLabel(body, ids.length), undo, redo });
+}
+
+/** POST /api/cards/bulk: Delete, Archive, Assign, Priority and Labels for the selection, all or nothing. */
+export function useBulkCards() {
+  const qc = useQueryClient();
+  return useMutation(bulkCardsMutation(qc, true));
+}
+
+export function bulkCardsMutation(qc: QueryClient, undoable: boolean) {
+  return mutationOptions({
+    mutationFn: (body: BulkCardsBody) => api.post<BulkCardsResponse>('/api/cards/bulk', body),
+    onMutate: (body) => {
+      const ids = bulkIds(body);
+      // Only real changes go on the undo stack: cards already in Trash or the archive, or already
+      // holding the new values, are left out of the undo.
+      const before = new Map<number, BulkFields>();
+      const after = new Map<number, BulkFields>();
+      const changing: number[] = [];
+      for (const id of ids) {
+        const fields = bulkFieldsFor(qc, body, id);
+        if (fields) {
+          const old = bulkBefore(qc, id, fields);
+          if (!old) continue;
+          if (Object.keys(fields).every((k) => sameValue(k, (old as Record<string, unknown>)[k], (fields as Record<string, unknown>)[k]))) continue;
+          before.set(id, old);
+          after.set(id, fields);
+          changing.push(id);
+        } else {
+          const place = placeOf(qc, id);
+          const target = body.op === 'delete' ? 'trash' : body.op === 'archive' ? 'archive' : 'board';
+          if (place !== target) changing.push(id);
+        }
+      }
+      // Show edits at once; Trash and archive wait for the server, like one card does.
+      if (after.size > 0) {
+        void qc.cancelQueries({ queryKey: qk.board });
+        setBoard(qc, (b) => ({ ...b, cards: b.cards.map((c) => (after.has(c.id) ? { ...c, ...after.get(c.id)! } : c)) }));
+      }
+      return { before, after, changing };
+    },
+    onSuccess: (res, body, context) => {
+      // The board, plus card views already cached: no new cache for every card of a big batch,
+      // which nothing would keep up to date.
+      for (const card of res.cards) {
+        if (qc.getQueryData(qk.card(card.id)) !== undefined) qc.setQueryData(qk.card(card.id), card);
+      }
+      setBoard(qc, (b) => res.cards.reduce(applyCardToBoard, b));
+      if (undoable && context && context.changing.length > 0) recordBulk(qc, body, context.changing, context.before, context.after);
+      void qc.invalidateQueries({ queryKey: qk.cardLists });
+      void qc.invalidateQueries({ queryKey: qk.activities });
+      for (const card of res.cards) invalidateActivity(qc, card.id);
+      // Trash, archive and restore change what blocks what.
+      if (body.op !== 'update' && body.op !== 'label' && res.cards.some((c) => c.linkCount > 0)) void qc.invalidateQueries({ queryKey: qk.board });
+    },
+    onError: () => {
+      // Nothing changed on the server: put the board back as it is there. The global toast says why.
+      void qc.invalidateQueries({ queryKey: qk.board });
     },
   });
 }

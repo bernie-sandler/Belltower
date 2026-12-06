@@ -141,3 +141,83 @@ test('a selection dragged down its own column lands below the card it was droppe
 
   await expect.poll(order).toEqual([z!.id, x!.id, y!.id]);
 });
+
+type CardInfo = { priority: string | null; labelIds: number[]; deletedAt: string | null; archivedAt: string | null };
+const cardInfo = (api: { call: <T>(m: 'GET', u: string) => Promise<T> }, id: number) => api.call<CardInfo>('GET', `/api/cards/${id}`);
+
+test('Delete… on a selection moves them all to Trash; Ctrl+Z brings them back', async ({ page, api }) => {
+  const cards = await Promise.all(['Bulk A', 'Bulk B', 'Bulk C'].map((t) => api.createCard({ title: unique(t) })));
+  await page.goto('/');
+  for (const c of cards) await tileByTitle(page, c.title).click({ modifiers: ['ControlOrMeta'] });
+  const bar = page.getByRole('region', { name: 'Selected cards' });
+  await expect(bar).toContainText('3 selected');
+  await bar.getByRole('button', { name: 'Delete…' }).click();
+  await page.getByRole('dialog', { name: 'Delete 3 cards?' }).getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText('3 cards moved to Trash')).toBeVisible();
+  for (const c of cards) await expect(tileByTitle(page, c.title)).toBeHidden();
+  await expect(bar).toBeHidden();
+  expect((await cardInfo(api, cards[0]!.id)).deletedAt).not.toBeNull();
+
+  await page.keyboard.press('ControlOrMeta+z');
+  for (const c of cards) await expect(tileByTitle(page, c.title)).toBeVisible();
+  await expect.poll(async () => (await Promise.all(cards.map((c) => cardInfo(api, c.id)))).map((c) => c.deletedAt)).toEqual([null, null, null]);
+});
+
+test('Priority and Labels set every selected card; a label they all have comes off again', async ({ page, api }) => {
+  const a = await api.createCard({ title: unique('Bulk prio A') });
+  const b = await api.createCard({ title: unique('Bulk prio B') });
+  const label = (await api.call<{ labels: { id: number; name: string }[] }>('GET', '/api/board')).labels[0]!;
+  await page.goto('/');
+  await tileByTitle(page, a.title).click({ modifiers: ['ControlOrMeta'] });
+  await tileByTitle(page, b.title).click({ modifiers: ['ControlOrMeta'] });
+  const bar = page.getByRole('region', { name: 'Selected cards' });
+
+  await bar.getByRole('button', { name: 'Priority' }).click();
+  await page.getByRole('menu', { name: 'Priority of 2 cards' }).getByRole('menuitem', { name: 'High' }).click();
+  await expect.poll(async () => (await Promise.all([a, b].map((c) => cardInfo(api, c.id)))).map((c) => c.priority)).toEqual(['high', 'high']);
+
+  await bar.getByRole('button', { name: 'Labels' }).click();
+  await page.getByRole('menu', { name: 'Labels of 2 cards' }).getByRole('menuitem', { name: label.name }).click();
+  await expect.poll(async () => (await Promise.all([a, b].map((c) => cardInfo(api, c.id)))).map((c) => c.labelIds.includes(label.id))).toEqual([true, true]);
+  await bar.getByRole('button', { name: 'Labels' }).click();
+  await page.getByRole('menu', { name: 'Labels of 2 cards' }).getByRole('menuitem', { name: label.name }).click();
+  await expect.poll(async () => (await Promise.all([a, b].map((c) => cardInfo(api, c.id)))).map((c) => c.labelIds.includes(label.id))).toEqual([false, false]);
+  await expect(bar).toContainText('2 selected'); // edits keep the selection
+});
+
+test('Archive shows only when every selected card is in Done', async ({ page, api }) => {
+  const done = await api.columnId('Done');
+  const a = await api.createCard({ title: unique('Bulk done A') });
+  const b = await api.createCard({ title: unique('Bulk done B') });
+  const open = await api.createCard({ title: unique('Bulk open') });
+  for (const c of [a, b]) await api.call('POST', `/api/cards/${c.id}/move`, { toColumnId: done, afterCardId: null });
+  await page.goto('/');
+  const bar = page.getByRole('region', { name: 'Selected cards' });
+  await tileByTitle(page, a.title).click({ modifiers: ['ControlOrMeta'] });
+  await tileByTitle(page, open.title).click({ modifiers: ['ControlOrMeta'] });
+  await expect(bar.getByRole('button', { name: 'Delete…' })).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'Archive' })).toBeHidden();
+  await tileByTitle(page, open.title).click({ modifiers: ['ControlOrMeta'] });
+  await tileByTitle(page, b.title).click({ modifiers: ['ControlOrMeta'] });
+  await bar.getByRole('button', { name: 'Archive' }).click();
+  await expect(page.getByText('2 cards archived')).toBeVisible();
+  await expect.poll(async () => (await Promise.all([a, b].map((c) => cardInfo(api, c.id)))).every((c) => c.archivedAt !== null)).toBe(true);
+});
+
+test('on a phone the selection’s actions fold into one menu @mobile', async ({ page, api }, testInfo) => {
+  test.skip(testInfo.project.name !== 'iphone', 'the Actions menu is for narrow screens');
+  const card = await api.createCard({ title: unique('Bulk phone') });
+  await page.goto('/');
+  const menuButton = tileByTitle(page, card.title).getByRole('button', { name: `Actions for “${card.title}”` });
+  await scrolledTo(menuButton);
+  await menuButton.click();
+  await page.getByRole('menu').getByRole('menuitem', { name: /^Select/ }).click();
+  const bar = page.getByRole('region', { name: 'Selected cards' });
+  const box = (await bar.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await bar.getByRole('button', { name: 'Actions' }).click();
+  await page.getByRole('menu', { name: 'Actions for 1 card' }).getByRole('menuitem', { name: 'Priority…' }).click();
+  await page.getByRole('menu', { name: 'Priority of 1 card' }).getByRole('menuitem', { name: 'Low' }).click();
+  await expect.poll(async () => (await cardInfo(api, card.id)).priority).toBe('low');
+});

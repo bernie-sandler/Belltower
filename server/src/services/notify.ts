@@ -260,9 +260,11 @@ export class Notifier {
       pick = (e) => (external && e.external ? external : critical && e.critical ? critical : null);
     } else if (event.type === 'card_raised') {
       // Only when it *becomes* urgent, so editing an already-urgent card doesn't repeat the alert.
+      // And only while it still is: a change rolled back after the event (one card of a bulk change
+      // failing) leaves the card at its old levels, and nothing was raised.
       const { from, to } = event;
       const raised =
-        !card.completed_at && !isUrgent(alerts, from.priority, from.severity) && isUrgent(alerts, to.priority, to.severity)
+        urgent && !card.completed_at && !isUrgent(alerts, from.priority, from.severity) && isUrgent(alerts, to.priority, to.severity)
           ? message('raised', `Raised to ${levels(to)}`, COLOR.critical)
           : null;
       pick = (e) => (raised && e.critical ? raised : null);

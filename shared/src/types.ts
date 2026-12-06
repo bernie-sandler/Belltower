@@ -341,6 +341,11 @@ export interface MoveCardResponse {
   orders: Record<string, number[]>;
 }
 
+/** POST /api/cards/bulk: every card after the change, in the order sent. */
+export interface BulkCardsResponse {
+  cards: CardDetail[];
+}
+
 export interface MoveCardsResponse {
   /** The moved cards, in the order they were sent. */
   cards: CardTile[];

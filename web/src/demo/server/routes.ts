@@ -44,6 +44,7 @@ import {
   MarkNotificationsReadBody,
   MoveCardBody,
   MoveCardsBody,
+  BulkCardsBody,
   ReorderBody,
   RequestTypeBody,
   ResolutionReasonsBody,
@@ -79,6 +80,7 @@ import {
   type MeResponse,
   type MoveCardResponse,
   type MoveCardsResponse,
+  type BulkCardsResponse,
   type PublicSubmitConfig,
   type RecurringTemplate,
   type RequestType,
@@ -109,6 +111,7 @@ import {
   getEditableCard,
   moveCard,
   moveCards,
+  bulkCards,
   restoreCard,
   sortColumnByPriority,
   unassignOpenCards,
@@ -217,6 +220,7 @@ export interface DemoApi {
   'PATCH /api/cards/:id': CardDetail;
   'POST /api/cards/:id/move': MoveCardResponse;
   'POST /api/cards/move-many': MoveCardsResponse;
+  'POST /api/cards/bulk': BulkCardsResponse;
   'POST /api/cards/:id/complete': { card: CardDetail; orders: Record<string, number[]>; completed: number[] };
   'DELETE /api/cards/:id': void;
   'POST /api/cards/:id/undelete': CardDetail;
@@ -468,6 +472,7 @@ export const routes: { [K in RouteKey]: RouteDef<DemoApi[K]> } = {
     const { cardIds, ...position } = parse(MoveCardsBody, req.body);
     return moveCards(ctx, cardIds, position);
   }),
+  'POST /api/cards/bulk': ok((ctx, req) => bulkCards(ctx, parse(BulkCardsBody, req.body))),
   'POST /api/cards/:id/complete': ok((ctx, req) => completeCard(ctx, id(req), parse(CompleteCardBody, req.body))),
   'DELETE /api/cards/:id': noContent((ctx, req) => deleteCard(ctx, id(req))),
   'POST /api/cards/:id/undelete': ok((ctx, req) => undeleteCard(ctx, id(req))),

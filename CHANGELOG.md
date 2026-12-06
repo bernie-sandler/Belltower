@@ -16,8 +16,9 @@ the container log on start, and in every backup export.
 - **Right-click a card** for its menu (Open, Move to…, Select, Archive, Delete), at the pointer. The `Menu` key or
   `Shift+F10` opens it from the keyboard. With a mouse, cards no longer show a **⋯** button; touch screens keep it.
 - **Select several cards.** `Ctrl`-click (`⌘`-click on a Mac) cards, or choose **Select** in a card's menu. Drag
-  any selected card and they all move together; **Move to…** in the bar at the bottom does the same. `Esc` clears
-  the selection.
+  any selected card and they all move together; **Move to…** in the bar at the bottom does the same. The bar also
+  assigns, sets a priority, adds or removes a label, archives (all in Done) or deletes them all at once, with one
+  Undo for the batch. `Esc` clears the selection.
 - **A work card's tickets can follow it.** Move a work card to another column and, if some of its open tickets are
   still elsewhere, a message offers to bring them along. Into Done, several work cards at once offer to complete
   their open tickets, like one already did.

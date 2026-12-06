@@ -10,7 +10,7 @@ import {
   type UniqueIdentifier,
 } from '@dnd-kit/core';
 import type { BoardResponse, CardTile } from '@tt/shared';
-import { Archive, ArrowRightLeft, ExternalLink, SquareCheck, SquareMinus, Trash2, X } from 'lucide-react';
+import { Archive, ArrowRightLeft, ExternalLink, Flag, SquareCheck, SquareMinus, Tag, Trash2, UserRound, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router';
@@ -47,6 +47,7 @@ import {
 } from './dnd';
 import { TileView } from './Tile';
 import { inBoardOrder } from './selection';
+import { SelectionBar, type SelectionBarHandle } from './SelectionBar';
 import { findColumn, useBoardDnd } from './useBoardDnd';
 import { useOfferChildren } from './useOfferChildren';
 
@@ -294,6 +295,11 @@ function BoardView({ board }: { board: BoardResponse }) {
     (cardId: number, anchor: HTMLElement, point?: { x: number; y: number }) => setTileMenu({ cardId, anchor, point }),
     [],
   );
+  const teams = useTeams();
+  const selectionBar = useRef<SelectionBarHandle>(null);
+  const selectedIds = useMemo(() => inBoardOrder(visibleBoard, selection), [visibleBoard, selection]);
+  const doneColumnIds = useMemo(() => new Set(board.columns.filter((c) => c.role === 'done').map((c) => c.id)), [board.columns]);
+  const selectedAllDone = selectedIds.length > 0 && selectedIds.every((id) => doneColumnIds.has(tilesById.get(id)?.columnId ?? -1));
   const moveSelection = useCallback(() => {
     const ids = inBoardOrder(visibleBoard, selectionRef.current);
     if (ids.length) setMoveTarget({ cardId: ids[0]!, cardIds: ids });
@@ -443,8 +449,23 @@ function BoardView({ board }: { board: BoardResponse }) {
           label={`Actions for ${selection.size} selected cards`}
           items={[
             { key: 'move', label: `Move ${selection.size} cards to…`, icon: <ArrowRightLeft size={16} />, onSelect: moveSelection },
+            ...(teams ? [{ key: 'assign', label: 'Assign…', icon: <UserRound size={16} />, onSelect: () => selectionBar.current?.open('assign') }] : []),
+            { key: 'priority', label: 'Priority…', icon: <Flag size={16} />, onSelect: () => selectionBar.current?.open('priority') },
+            { key: 'labels', label: 'Labels…', icon: <Tag size={16} />, onSelect: () => selectionBar.current?.open('labels') },
+            ...(selectedAllDone
+              ? [{ key: 'archive', label: `Archive ${selection.size} cards`, icon: <Archive size={16} />, onSelect: () => selectionBar.current?.archive() }]
+              : []),
+            'separator',
             { key: 'deselect', label: 'Deselect this card', icon: <SquareMinus size={16} />, onSelect: () => toggleSelect(menuTile.id) },
             { key: 'clear', label: 'Clear selection', icon: <X size={16} />, onSelect: clearSelection },
+            'separator',
+            {
+              key: 'delete',
+              label: `Delete ${selection.size} cards…`,
+              icon: <Trash2 size={16} />,
+              danger: true,
+              onSelect: () => selectionBar.current?.askDelete(),
+            },
           ]}
         />
       )}
@@ -493,18 +514,7 @@ function BoardView({ board }: { board: BoardResponse }) {
       )}
 
       {selection.size > 0 && (
-        <div className="selection-bar" role="region" aria-label="Selected cards">
-          <span className="selection-bar-count" aria-live="polite">
-            {selection.size} selected
-          </span>
-          <button type="button" className="btn btn-sm" onClick={moveSelection}>
-            <ArrowRightLeft size={14} aria-hidden /> Move to…
-          </button>
-          <button type="button" className="btn btn-sm btn-subtle" onClick={clearSelection}>
-            <X size={14} aria-hidden /> Clear
-          </button>
-          <span className="selection-bar-hint muted small">Drag a selected card to move them all · Esc clears</span>
-        </div>
+        <SelectionBar ref={selectionBar} cardIds={selectedIds} board={visibleBoard} onMove={moveSelection} onClear={clearSelection} />
       )}
 
       {deleteTarget !== null && (

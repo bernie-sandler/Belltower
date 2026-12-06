@@ -5,6 +5,7 @@ import {
   LabelBody,
   MoveCardBody,
   MoveCardsBody,
+  BulkCardsBody,
   ReorderBody,
   CompleteCardBody,
   BlockedColumnBody,
@@ -26,6 +27,7 @@ import {
   getCard,
   moveCard,
   moveCards,
+  bulkCards,
   restoreCard,
   sortColumnByPriority,
   undeleteCard,
@@ -106,6 +108,7 @@ export function registerBoardRoutes(app: FastifyInstance, deps: AppDeps): void {
     const { cardIds, ...position } = parse(MoveCardsBody, req.body);
     return moveCards(req.ctx, cardIds, position);
   });
+  app.post('/api/cards/bulk', async (req) => bulkCards(req.ctx, parse(BulkCardsBody, req.body)));
   app.post('/api/cards/:id/complete', async (req) => completeCard(req.ctx, idParam(req), parse(CompleteCardBody, req.body)));
   app.delete('/api/cards/:id', async (req, reply) => {
     deleteCard(req.ctx, idParam(req));

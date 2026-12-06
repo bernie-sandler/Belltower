@@ -369,6 +369,7 @@ describe('roles', () => {
     'POST /api/cards/:id/undelete',
     'POST /api/cards/:id/worklog',
     'POST /api/cards/archive-done',
+    'POST /api/cards/bulk',
     'POST /api/cards/move-many',
     'POST /api/checklists/:id/items',
     'POST /api/columns',

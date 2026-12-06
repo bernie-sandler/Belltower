@@ -22,6 +22,19 @@ menu. A bar at the bottom shows how many are selected. Drag any selected card an
 order. **Move to…** in the bar (or "Move N cards to…" in a selected card's menu) does the same. `Esc` or **Clear**
 drops the selection.
 
+The bar (and a selected card's right-click menu) also changes all of them at once:
+
+- **Assign** (with Teams on): one person, or Unassigned. Only people who may see every selected card are offered.
+  Each card notifies its new assignee as if assigned on its own.
+- **Priority**: one priority, or none.
+- **Labels**: a ✓ marks a label every selected card has. Picking it takes it off all of them; picking any other
+  adds it to all of them. Their other labels stay.
+- **Archive**: only when every selected card is in Done.
+- **Delete…**: moves them all to Trash, after a confirm.
+
+Each is all or nothing: if one card can't change, none do. One `Ctrl/⌘ + Z` undoes the whole batch. On a phone,
+these sit under **Actions** in the bar.
+
 The filter bar narrows the board by text, label, priority, severity, due date or (with [Teams](#teams) on) assignee.
 
 The board and an open card stay current by themselves: a change made in another browser, through the API or on the

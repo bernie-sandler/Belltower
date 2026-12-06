@@ -297,6 +297,42 @@ export const MoveCardsBody = z
   });
 export type MoveCardsBody = z.infer<typeof MoveCardsBody>;
 
+/** Most cards one POST /api/cards/bulk call changes. */
+export const BULK_CARDS_MAX = 200;
+const bulkCardIds = z
+  .array(id)
+  .min(1)
+  .max(BULK_CARDS_MAX)
+  .refine((ids) => new Set(ids).size === ids.length, 'List each card once');
+/**
+ * POST /api/cards/bulk: one change to several cards, all or nothing (the selection bar). `update`
+ * takes each card's own values, so undo can put every card back as it was; `label` adds or takes
+ * off one label, keeping each card's other labels.
+ */
+export const BulkCardsBody = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('delete'), cardIds: bulkCardIds }),
+  z.object({ op: z.literal('undelete'), cardIds: bulkCardIds }),
+  z.object({ op: z.literal('archive'), cardIds: bulkCardIds }),
+  z.object({ op: z.literal('restore'), cardIds: bulkCardIds }),
+  z.object({
+    op: z.literal('update'),
+    updates: z
+      .array(
+        z.object({
+          id,
+          assigneeId: id.nullable().optional(),
+          priority: z.enum(PRIORITIES).nullable().optional(),
+          labelIds: z.array(id).max(50).optional(),
+        }),
+      )
+      .min(1)
+      .max(BULK_CARDS_MAX)
+      .refine((us) => new Set(us.map((u) => u.id)).size === us.length, 'List each card once'),
+  }),
+  z.object({ op: z.literal('label'), cardIds: bulkCardIds, labelId: id, add: z.boolean() }),
+]);
+export type BulkCardsBody = z.infer<typeof BulkCardsBody>;
+
 // ---- checklists ----
 const ChecklistTitle = z.string().trim().min(1).max(LIMITS.checklistTitle).refine(noNul, NUL_MESSAGE);
 const ItemText = z.string().trim().min(1).max(LIMITS.checklistItem).refine(noNul, NUL_MESSAGE);
