@@ -5,7 +5,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { ApiTokenBody, ApiTokenInfo, TokenScope, UserRole } from '@tt/shared';
 import { stmt } from '../db/connection';
-import { notFound } from '../errors';
+import { conflict, notFound } from '../errors';
 import { actorUserId, nowIso, type Ctx } from './context';
 
 interface Row {
@@ -19,6 +19,7 @@ interface Row {
   created_at: string;
   last_used_at: string | null;
   revoked_at: string | null;
+  deleted_at: string | null;
   user_id: number | null;
 }
 
@@ -60,13 +61,13 @@ const toInfo = (r: ListRow): ApiTokenInfo => ({
       : null,
 });
 
-/** Every token (admins), or only one person's (`ownerId`). */
+/** Every token (admins), or only one person's (`ownerId`). Deleted tokens are left out. */
 export function listTokens(ctx: Ctx, opts: { ownerId?: number } = {}): ApiTokenInfo[] {
   const order = 'ORDER BY t.revoked_at IS NOT NULL, t.id DESC';
   const rows =
     opts.ownerId === undefined
-      ? (stmt(ctx.db, `${SELECT_WITH_OWNER} ${order}`).all() as ListRow[])
-      : (stmt(ctx.db, `${SELECT_WITH_OWNER} WHERE t.user_id = ? ${order}`).all(opts.ownerId) as ListRow[]);
+      ? (stmt(ctx.db, `${SELECT_WITH_OWNER} WHERE t.deleted_at IS NULL ${order}`).all() as ListRow[])
+      : (stmt(ctx.db, `${SELECT_WITH_OWNER} WHERE t.deleted_at IS NULL AND t.user_id = ? ${order}`).all(opts.ownerId) as ListRow[]);
   return rows.map(toInfo);
 }
 
@@ -115,6 +116,30 @@ export function revokeToken(ctx: Ctx, id: number, opts: { ownerId?: number } = {
       ? stmt(ctx.db, 'UPDATE api_tokens SET revoked_at = coalesce(revoked_at, ?) WHERE id = ?').run(nowIso(ctx), id)
       : stmt(ctx.db, 'UPDATE api_tokens SET revoked_at = coalesce(revoked_at, ?) WHERE id = ? AND user_id = ?').run(nowIso(ctx), id, opts.ownerId);
   if (!info.changes) throw notFound('Token not found');
+}
+
+/**
+ * Deletes a revoked token: it leaves the list for good. The row stays (with deleted_at set) because
+ * the activity log points at it and still names it. A working token has to be revoked first (409);
+ * someone else's token, for a member (`ownerId`), or one already deleted is a 404.
+ */
+export function deleteToken(ctx: Ctx, id: number, opts: { ownerId?: number } = {}): void {
+  const row = stmt(ctx.db, 'SELECT user_id, revoked_at, deleted_at FROM api_tokens WHERE id = ?').get(id) as
+    | Pick<Row, 'user_id' | 'revoked_at' | 'deleted_at'>
+    | undefined;
+  if (!row || row.deleted_at !== null || (opts.ownerId !== undefined && row.user_id !== opts.ownerId)) throw notFound('Token not found');
+  if (row.revoked_at === null) throw conflict('token_active', 'Revoke the token before deleting it');
+  stmt(ctx.db, 'UPDATE api_tokens SET deleted_at = ? WHERE id = ?').run(nowIso(ctx), id);
+}
+
+/** Deletes every revoked token (admins), or only one person's (`ownerId`); returns how many. */
+export function deleteRevokedTokens(ctx: Ctx, opts: { ownerId?: number } = {}): number {
+  const sql = 'UPDATE api_tokens SET deleted_at = ? WHERE revoked_at IS NOT NULL AND deleted_at IS NULL';
+  const info =
+    opts.ownerId === undefined
+      ? stmt(ctx.db, sql).run(nowIso(ctx))
+      : stmt(ctx.db, `${sql} AND user_id = ?`).run(nowIso(ctx), opts.ownerId);
+  return info.changes;
 }
 
 export interface TokenIdentity {

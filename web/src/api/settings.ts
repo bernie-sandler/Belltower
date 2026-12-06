@@ -122,5 +122,12 @@ export function useTokenActions() {
       onSuccess: refresh,
     }),
     revoke: useMutation({ mutationFn: (id: number) => api.del(`/api/tokens/${id}`), onSuccess: refresh }),
+    /** Takes a revoked token off the list for good. */
+    remove: useMutation({ mutationFn: (id: number) => api.post<void>(`/api/tokens/${id}/delete`), onSuccess: refresh }),
+    /** Every revoked token in view: `mine` keeps an admin's Account page to their own. */
+    removeRevoked: useMutation({
+      mutationFn: (mine: boolean) => api.post<{ deleted: number }>('/api/tokens/delete-revoked', { mine }),
+      onSuccess: refresh,
+    }),
   };
 }

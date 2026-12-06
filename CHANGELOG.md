@@ -26,6 +26,8 @@ the container log on start, and in every backup export.
 - **Markdown shortcuts.** In descriptions, comments, the work log and resolutions: `Ctrl/⌘ + B` bold, `I` italic,
   `E` code, `K` link, `Shift + 8` / `Shift + 7` lists, `Shift + .` quote, `Shift + X` strikethrough. Press one again
   to undo the formatting.
+- **Delete old automation tokens.** Revoked tokens get a **Delete** button, and **Delete all revoked** clears them
+  in one go, so they stop piling up. History still names the token.
 - **Any color for a label.** Below the palette, pick a custom color or type a hex code (`#3a1f5c`) or `rgb()`.
 - **A tidier Theme Customizer.** Every color field folds away under **Advanced**, with a strip of the current colors,
   until you open it. Presets, corners and contrast warnings stay in view.

@@ -134,6 +134,7 @@ describe('restore with people', () => {
     for (const tk of data.tables.api_tokens) {
       delete tk.user_id;
       delete tk.rings_bell; // 1.6
+      delete tk.deleted_at; // 1.8
     }
 
     const { dst, cookies } = await destination();

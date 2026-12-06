@@ -23,7 +23,7 @@ import type { Ctx } from '../src/services/context';
 import { createLink } from '../src/services/links';
 import { searchCards } from '../src/services/search';
 import { listRequestTypes } from '../src/services/requestTypes';
-import { createToken } from '../src/services/tokens';
+import { createToken, listTokens } from '../src/services/tokens';
 import { listUsers } from '../src/services/users';
 import { addWorklog } from '../src/services/worklog';
 
@@ -176,6 +176,16 @@ function oldDatabase(v: number): DB {
   if (v >= 13) {
     run(`INSERT INTO api_tokens (name, token_hash, prefix, can_complete, rings_bell, created_at) VALUES ('Discord bot', ?, 'tt_ijkl', 0, 1, ?)`, 'e'.repeat(64), at(1));
   }
+  // A revoked token that was deleted (hidden from the list, kept for history).
+  if (v >= 14) {
+    run(
+      `INSERT INTO api_tokens (name, token_hash, prefix, can_complete, created_at, revoked_at, deleted_at) VALUES ('Old script', ?, 'tt_mnop', 0, ?, ?, ?)`,
+      'f'.repeat(64),
+      at(1),
+      at(2),
+      at(2),
+    );
+  }
   if (v >= 9) {
     // 1.5: tokens belong to the owner; the member is assigned the drive card and watches it (so does
     // the owner); the owner's assignment and the token's note say who did them; the member got a
@@ -294,6 +304,8 @@ function checkWorks(ctx: Ctx, marks: Record<string, ChecklistItemState>) {
     d.prepare('SELECT name, scope, can_complete, rings_bell FROM api_tokens ORDER BY id').all() as { name: string; scope: string; rings_bell: number }[];
   for (const tk of scopes(db)) if (tk.name !== 'Dashboard' && tk.name !== 'Homepage') expect(tk.scope, tk.name).toBe('full');
   for (const tk of scopes(db)) expect(tk.rings_bell, tk.name).toBe(tk.name === 'Discord bot' || tk.name === 'Rings' ? 1 : 0);
+  // A deleted token (schema 14 data on) stays out of the list, though its row is kept for history.
+  expect(listTokens(ctx).map((tk) => tk.name)).not.toContain('Old script');
 
   // And it can be backed up and restored again, read-only tokens and checklist marks included.
   const data = exportData(ctx, 'test');
@@ -428,7 +440,11 @@ function asExportFrom(data: BackupData, v: number): BackupData {
     [12, 'users', ['deleted_at']],
     // Tokens that ring the bell (see oldDatabase; below)
     [13, 'api_tokens', ['rings_bell']],
+    // Deleted tokens (see oldDatabase; below)
+    [14, 'api_tokens', ['deleted_at']],
   ];
+  // No token could be deleted before schema 14.
+  if (v < 14) out.tables.api_tokens = (out.tables.api_tokens ?? []).filter((row) => row.deleted_at == null);
   // No token could ring the bell before schema 13.
   if (v < 13) out.tables.api_tokens = (out.tables.api_tokens ?? []).filter((row) => !row.rings_bell);
   // Nobody could be deleted before schema 12.

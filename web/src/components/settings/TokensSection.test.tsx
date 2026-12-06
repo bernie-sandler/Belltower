@@ -25,6 +25,7 @@ function setup(existing: ApiTokenInfo[] = [], opts: { mine?: boolean; me?: { id:
       const body = JSON.parse(String(init.body));
       return json({ token: 'tt_secretsecretsecretsecret', info: token({ id: 9, name: body.name, scope: body.scope, canComplete: body.canComplete }) }, 201);
     }
+    if (url === '/api/tokens/delete-revoked') return json({ deleted: existing.filter((t) => t.revokedAt).length });
     if (url === '/api/tokens') return json(existing);
     if (url === '/api/me' && opts.me) return json(opts.me);
     return json({ general: { appUrl: 'http://tower.lan:8080' } });
@@ -39,7 +40,8 @@ function setup(existing: ApiTokenInfo[] = [], opts: { mine?: boolean; me?: { id:
     const call = fetchMock.mock.calls.find(([url, init]) => url === '/api/tokens' && init?.method === 'POST');
     return call ? JSON.parse(String(call[1]!.body)) : undefined;
   };
-  return { posted };
+  const calls = (path: string) => fetchMock.mock.calls.filter(([url]) => url === path);
+  return { posted, calls };
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -114,5 +116,29 @@ describe('TokensSection', () => {
     expect(screen.queryByText('Someone else’s')).toBeNull();
     expect(screen.queryByText('Alice')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Your tokens' })).toBeTruthy();
+  });
+});
+
+describe('deleting revoked tokens', () => {
+  const list = [token({ id: 1, name: 'Live' }), token({ id: 2, name: 'Old', revokedAt: '2026-10-02T15:00:00.000Z' })];
+
+  it('offers Delete only on revoked tokens, and Delete all revoked with a count', async () => {
+    const { calls } = setup(list);
+    const del = await screen.findByRole('button', { name: 'Delete “Old”' });
+    expect(screen.queryByRole('button', { name: 'Delete “Live”' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Revoke' })).toHaveLength(1);
+    fireEvent.click(del);
+    await waitFor(() => expect(calls('/api/tokens/2/delete')).toHaveLength(1));
+    expect(calls('/api/tokens/2/delete')[0]![1]!.method).toBe('POST');
+  });
+
+  it('Delete all revoked on Account → Your tokens asks for only your own', async () => {
+    const { calls } = setup(
+      list.map((t) => ({ ...t, owner: { id: 5, username: 'ada', displayName: 'Ada', role: 'admin' as const, disabled: false, deleted: false } })),
+      { mine: true, me: { id: 5, role: 'admin' } },
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete all revoked (1)' }));
+    await waitFor(() => expect(calls('/api/tokens/delete-revoked')).toHaveLength(1));
+    expect(JSON.parse(String(calls('/api/tokens/delete-revoked')[0]![1]!.body))).toEqual({ mine: true });
   });
 });

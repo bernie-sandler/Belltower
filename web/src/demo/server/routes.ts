@@ -8,6 +8,7 @@
 
 import {
   ApiTokenBody,
+  DeleteRevokedTokensBody,
   BlockedColumnBody,
   CalendarQuery,
   CardImportBody,
@@ -291,6 +292,8 @@ export interface DemoApi {
   'GET /api/tokens': ApiTokenInfo[];
   'POST /api/tokens': { token: string; info: ApiTokenInfo };
   'DELETE /api/tokens/:id': void;
+  'POST /api/tokens/:id/delete': void;
+  'POST /api/tokens/delete-revoked': { deleted: number };
   // ---- people (routes/users.ts) ----
   'GET /api/me': MeResponse;
   'PATCH /api/me': MeResponse;
@@ -626,6 +629,14 @@ export const routes: { [K in RouteKey]: RouteDef<DemoApi[K]> } = {
   }),
   'DELETE /api/tokens/:id': noContent(() => {
     throw notFound('Token not found');
+  }),
+  // The demo never has tokens (see POST above), so there's nothing to delete.
+  'POST /api/tokens/:id/delete': noContent(() => {
+    throw notFound('Token not found');
+  }),
+  'POST /api/tokens/delete-revoked': ok((_ctx, req) => {
+    parse(DeleteRevokedTokensBody, req.body ?? {});
+    return { deleted: 0 };
   }),
 
   'GET /api/me': ok((ctx) => meResponse(ctx, me(ctx))),

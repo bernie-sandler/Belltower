@@ -382,6 +382,8 @@ describe('roles', () => {
     'POST /api/templates/:id/run',
     'POST /api/tickets',
     'POST /api/tokens',
+    'POST /api/tokens/:id/delete',
+    'POST /api/tokens/delete-revoked',
     'POST /api/v1/cards',
     'POST /api/v1/hooks/uptime-kuma',
     'PUT /api/board/blocked-column',
