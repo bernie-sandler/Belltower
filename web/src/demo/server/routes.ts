@@ -300,7 +300,6 @@ export interface DemoApi {
   'DELETE /api/users/:id': DeleteUserResponse;
   // ---- personal notifications (routes/notifications.ts) ----
   'GET /api/notifications': NotificationsResponse;
-  'GET /api/events': never;
   'POST /api/notifications/read': { unread: number };
   'PUT /api/cards/:id/watch': { watching: boolean };
   'DELETE /api/cards/:id/watch': { watching: boolean };
@@ -655,9 +654,6 @@ export const routes: { [K in RouteKey]: RouteDef<DemoApi[K]> } = {
     }),
   ),
 
-  'GET /api/events': ok((): never => {
-    throw notInDemo('live updates come from the server');
-  }),
   'GET /api/notifications': ok((ctx, req) => listNotifications(ctx, me(ctx), parse(NotificationsQuery, req.query))),
   'POST /api/notifications/read': ok((ctx, req) => ({ unread: markNotificationsRead(ctx, me(ctx), parse(MarkNotificationsReadBody, req.body)) })),
   'PUT /api/cards/:id/watch': ok((ctx, req) => {

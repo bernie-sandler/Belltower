@@ -83,12 +83,6 @@ export const CSRF_VALUE = 'tower-tracker';
  */
 export const PASSIVE_HEADER = 'x-tt-passive';
 
-/**
- * The browser tab a request comes from (a random id per page load). Live updates (GET /api/events)
- * name the tabs behind a change, so a tab can skip refreshing for its own.
- */
-export const TAB_HEADER = 'x-tt-tab';
-
 export const SESSION_COOKIE = 'tt_sid';
 export const PASSWORD_MIN_LENGTH = 12;
 

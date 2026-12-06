@@ -34,12 +34,6 @@ all four steps.
 Sharing the [submit page](SUBMIT-PAGE.md#sharing-it-outside-your-network) beyond your network needs a small
 exception to that access list; the submit page doc explains it.
 
-**Live updates through a proxy.** An open board or card hears about changes at once over `/api/events`, a stream
-that stays open (Server-Sent Events). NPM and nginx pass it through as is: the app sends `X-Accel-Buffering: no`,
-which tells nginx not to hold it back. With another proxy, turn off response buffering and compression for
-`/api/events` if changes from other devices take up to a minute to show. If the stream can't get through, the app
-falls back to checking every 15 seconds.
-
 ## Add it to your Home Screen
 
 On an iPhone, open the app in Safari, tap **Share**, then **Add to Home Screen**. It opens full-screen like a regular

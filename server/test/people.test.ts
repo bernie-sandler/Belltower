@@ -326,7 +326,6 @@ describe('roles', () => {
     'GET /api/cards/:id/similar',
     'GET /api/cards/:id/status-link',
     'GET /api/config',
-    'GET /api/events',
     'GET /api/me',
     'GET /api/me/notifications',
     'GET /api/notifications',

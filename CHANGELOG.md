@@ -4,32 +4,6 @@ Versions follow [semver](https://semver.org). From 1.0 on, upgrades within 1.x n
 automation (see [docs/UPGRADING.md](docs/UPGRADING.md#what-10-promises)). The version is shown in **Settings**, in
 the container log on start, and in every backup export.
 
-## 1.8.0: Undo, live updates and multi-select
-
-- **Undo and redo.** `Ctrl/⌘ + Z` takes back your last change in this tab (a new card or ticket, an edit, a move,
-  a delete, an archive or a restore) and `Ctrl/⌘ + Shift + Z` (or `Ctrl + Y`) does it again. It remembers your last
-  20 changes until you reload, and won't overwrite a card that changed since. In a text field the keys still undo
-  your typing. See [Undo](docs/USING.md#undo).
-- **Live updates.** An open board or card now shows changes made in another browser, through the API or on the
-  submit page within a moment, without closing and reopening it. Behind a proxy other than Nginx Proxy Manager,
-  see [Remote access](docs/REMOTE-ACCESS.md) if changes take up to a minute.
-- **Right-click a card** for its menu (Open, Move to…, Select, Archive, Delete), at the pointer. The `Menu` key or
-  `Shift+F10` opens it from the keyboard. With a mouse, cards no longer show a **⋯** button; touch screens keep it.
-- **Select several cards.** `Ctrl`-click (`⌘`-click on a Mac) cards, or choose **Select** in a card's menu. Drag
-  any selected card and they all move together; **Move to…** in the bar at the bottom does the same. `Esc` clears
-  the selection.
-- **A work card's tickets can follow it.** Move a work card to another column and, if some of its open tickets are
-  still elsewhere, a message offers to bring them along. Into Done, several work cards at once offer to complete
-  their open tickets, like one already did.
-- **Assign a ticket as you create it.** With Teams on, **Add ticket** has an Assignee field and an **Assign to me**
-  button.
-- **Markdown shortcuts.** In descriptions, comments, the work log and resolutions: `Ctrl/⌘ + B` bold, `I` italic,
-  `E` code, `K` link, `Shift + 8` / `Shift + 7` lists, `Shift + .` quote, `Shift + X` strikethrough. Press one again
-  to undo the formatting.
-- **Any color for a label.** Below the palette, pick a custom color or type a hex code (`#3a1f5c`) or `rgb()`.
-- **A tidier Theme Customizer.** The surface colors fold away under **Surfaces**, with a strip of the current
-  colors, until you open them.
-
 ## 1.7.1: Faster address checks
 
 - **Fix: an address with a long run of slashes can no longer slow the server down.** Trailing slashes on the

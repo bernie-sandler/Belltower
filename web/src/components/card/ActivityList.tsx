@@ -223,7 +223,6 @@ function WorklogComposer({ cardId, focusRequest }: { cardId: number; focusReques
         ref={ref}
         className="input"
         aria-label="Log work"
-        markdown
         placeholder={`Log work… e.g. Swapped SATA power cable to drive 3 (Markdown OK${teams ? ', @name to mention someone' : ''})`}
         rows={2}
         value={body}
@@ -351,7 +350,6 @@ function WorklogEntry({
           <MentionTextarea
             className="input"
             aria-label="Edit work-log entry"
-            markdown
             value={body}
             rows={2}
             people={names ? (users ?? []) : NOBODY}

@@ -16,11 +16,9 @@ import {
 import { CalendarDays, Columns3, Flag, FolderInput, FolderOpen, Link2, ListChecks, OctagonAlert, Plus, Tag, X } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { sortedColumns } from '../../api/board';
-import { useTeams } from '../../api/config';
 import { sortedLabels } from '../../api/labels';
-import { AssigneeSelect } from '../assignees/AssigneeSelect';
 import { AutoGrowTextarea } from '../common/AutoGrowTextarea';
-import { Markdown, MarkdownHint } from '../common/Markdown';
+import { Markdown } from '../common/Markdown';
 import { PriorityHelper } from '../card/CardFields';
 import { LevelPicker } from '../card/LevelPicker';
 import { PRIORITY_OPTIONS, SEVERITY_OPTIONS } from '../card/levelOptions';
@@ -43,8 +41,6 @@ export interface TicketFields {
   parentId: number | null;
   /** Links to existing cards (Claude's suggestions; more can be added on the card afterwards). */
   links: { direction: LinkDirection; card: DraftCardRef }[];
-  /** Who gets it (offered with Teams on). */
-  assigneeId: number | null;
 }
 
 export const LINK_WORDS: Record<LinkDirection, string> = {
@@ -65,7 +61,6 @@ export const emptyTicket = (): TicketFields => ({
   kind: 'ticket',
   parentId: null,
   links: [],
-  assigneeId: null,
 });
 
 export const fromDraft = (d: TicketDraft): TicketFields => ({
@@ -80,7 +75,6 @@ export const fromDraft = (d: TicketDraft): TicketFields => ({
   kind: d.kind,
   parentId: d.kind === 'ticket' ? (d.parent?.id ?? null) : null,
   links: d.links.map((l) => ({ direction: l.direction, card: l.card })),
-  assigneeId: null,
 });
 
 export function toCreateBody(f: TicketFields, aiDrafted: boolean): CreateTicketBody {
@@ -97,7 +91,6 @@ export function toCreateBody(f: TicketFields, aiDrafted: boolean): CreateTicketB
     kind: f.kind,
     ...(f.kind === 'ticket' && f.parentId !== null ? { parentId: f.parentId } : {}),
     ...(f.links.length ? { links: f.links.map((l) => ({ direction: l.direction, cardId: l.card.id })) } : {}),
-    ...(f.assigneeId !== null ? { assigneeId: f.assigneeId } : {}),
     aiDrafted,
   };
 }
@@ -117,7 +110,6 @@ interface Props {
 
 export function TicketForm({ fields, onChange, suggestion, columns, labels, workCards, onSubmit }: Props) {
   const id = useId();
-  const teams = useTeams();
   const [preview, setPreview] = useState(false);
   // The checklist row to focus as soon as it's rendered (a frame later would drop the first keys typed).
   const focusRow = useRef<number | null>(null);
@@ -291,11 +283,6 @@ export function TicketForm({ fields, onChange, suggestion, columns, labels, work
           )}
         </label>
       </div>
-      {teams && (
-        <div className="field-row">
-          <AssigneeSelect id={`${id}-assignee`} value={fields.assigneeId} labelIds={fields.labelIds} onChange={(v) => set('assigneeId', v)} />
-        </div>
-      )}
 
       {labels.length > 0 && (
         <fieldset className="ticket-fieldset">
@@ -332,7 +319,7 @@ export function TicketForm({ fields, onChange, suggestion, columns, labels, work
           <button type="button" role="tab" aria-selected={preview} className="editor-tab" onClick={() => setPreview(true)}>
             Preview
           </button>
-          <MarkdownHint />
+          <span className="editor-hint muted">Markdown supported</span>
         </div>
         {preview ? (
           fields.description.trim() ? (
@@ -344,7 +331,6 @@ export function TicketForm({ fields, onChange, suggestion, columns, labels, work
           <AutoGrowTextarea
             className="input description-input"
             aria-label="Description"
-            markdown
             placeholder="Details, error messages, what you tried…"
             rows={6}
             maxLength={LIMITS.description}

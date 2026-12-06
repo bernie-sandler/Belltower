@@ -1,7 +1,6 @@
-import { mutationOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { ActivityEntry, BoardResponse, CardDetail, MoveCardResponse, MoveCardsResponse, UpdateCardBody } from '@tt/shared';
 import { toast } from '../lib/toast';
-import { CannotUndo, recordUndo, runMutation } from '../lib/undo';
 import {
   applyBoardOp,
   applyBoardOps,
@@ -80,32 +79,6 @@ function cachedTitle(qc: QueryClient, id: number): string | undefined {
   );
 }
 
-// ---- undo (lib/undo.ts) ----
-// Each undoable hook's options come from a function taking `undoable`: the hook records its
-// changes, and undo/redo replay through the same options with recording off.
-
-const quoted = (title: string | undefined) => (title ? `“${title}”` : 'a card');
-
-/** Where a card is, as far as this tab knows (undefined: not known). */
-function placeOf(qc: QueryClient, id: number): 'board' | 'trash' | 'archive' | undefined {
-  const detail = qc.getQueryData<CardDetail>(qk.card(id));
-  if (detail) return detail.deletedAt ? 'trash' : detail.archivedAt ? 'archive' : 'board';
-  return qc.getQueryData<BoardResponse>(qk.board)?.cards.some((c) => c.id === id) ? 'board' : undefined;
-}
-
-function columnName(qc: QueryClient, id: number): string {
-  return qc.getQueryData<BoardResponse>(qk.board)?.columns.find((c) => c.id === id)?.name ?? 'another column';
-}
-
-/** Undo of a create: the card goes to Trash; redo brings it back, with the same ticket number. */
-export function recordCreate(qc: QueryClient, card: CardDetail): void {
-  recordUndo({
-    label: `created ${quoted(card.title)}`,
-    undo: () => runMutation(qc, deleteCardMutation(qc, false), card.id),
-    redo: () => runMutation(qc, restoreCardMutation(qc, 'undelete', false), card.id),
-  });
-}
-
 // ---- create ----
 
 export interface CreateCardVars {
@@ -127,7 +100,6 @@ export function useCreateCard() {
       setBoard(qc, (b) => applyBoardOp(b, { kind: 'create', vars: v }));
     },
     onSuccess: (card, v) => {
-      recordCreate(qc, card);
       qc.setQueryData(qk.card(card.id), card);
       setBoard(qc, (b) => {
         const tile = toTile(card);
@@ -158,71 +130,6 @@ function optimisticFields(patch: CardPatch): Partial<CardDetail> {
   return out;
 }
 
-/** The fields an edit can be undone for, and how "Undid: changed the … of" names them. */
-const UNDOABLE_FIELDS: Partial<Record<keyof CardPatch, string>> = {
-  title: 'title',
-  description: 'description',
-  labelIds: 'labels',
-  priority: 'priority',
-  severity: 'severity',
-  dueDate: 'due date',
-  dueTime: 'due time',
-  completedAt: 'completion date',
-  kind: 'type',
-  parentId: 'work card',
-  assigneeId: 'assignee',
-};
-
-function cachedCard(qc: QueryClient, id: number): Partial<CardDetail> | undefined {
-  return qc.getQueryData<CardDetail>(qk.card(id)) ?? qc.getQueryData<BoardResponse>(qk.board)?.cards.find((c) => c.id === id);
-}
-
-/** The patch that puts back what `patch` changes, or null when it can't be undone (or changes nothing). */
-export function undoPatch(before: Partial<CardDetail> | undefined, patch: CardPatch): CardPatch | null {
-  if (!before) return null;
-  const keys = Object.keys(patch) as (keyof CardPatch)[];
-  if (keys.length === 0 || keys.some((k) => !UNDOABLE_FIELDS[k] || !(k in before))) return null;
-  const old: Record<string, unknown> = {};
-  for (const k of keys) old[k] = before[k as keyof CardDetail];
-  return keys.every((k) => sameValue(k, old[k], patch[k])) ? null : (old as CardPatch);
-}
-
-/** A field's value as the server keeps it: titles trimmed, labels in any order. */
-function sameValue(key: string, a: unknown, b: unknown): boolean {
-  const norm = (v: unknown) =>
-    key === 'title' && typeof v === 'string' ? v.trim() : key === 'labelIds' && Array.isArray(v) ? [...(v as number[])].sort((x, y) => x - y) : v;
-  return JSON.stringify(norm(a) ?? null) === JSON.stringify(norm(b) ?? null);
-}
-
-/**
- * Replays an edit (or its undo) only while the fields it touches still hold what it expects, so
- * a later change, here or on another device, is never overwritten. Other fields may have changed
- * (an older edit of the same card can still be undone); the server's version check covers what
- * this tab hasn't seen yet.
- */
-function checkFields(qc: QueryClient, id: number, expected: CardPatch, verb: 'undo' | 'redo'): void {
-  const current = cachedCard(qc, id);
-  if (!current) return;
-  for (const [k, v] of Object.entries(expected)) {
-    if (k in current && !sameValue(k, current[k as keyof CardDetail], v)) {
-      throw new CannotUndo(`Can't ${verb}: ${quoted(current.title)} changed since.`);
-    }
-  }
-}
-
-function recordEdit(qc: QueryClient, id: number, card: CardDetail, patch: CardPatch, before: CardPatch): void {
-  const fields = [...new Set(Object.keys(patch).map((k) => UNDOABLE_FIELDS[k as keyof CardPatch]!))];
-  const replay = async (from: CardPatch, to: CardPatch, verb: 'undo' | 'redo') => {
-    checkFields(qc, id, from, verb);
-    await runMutation(qc, updateCardMutation(qc, id, false), { ...to });
-  };
-  recordUndo({
-    label: `changed the ${fields.join(' and ')} of ${quoted(card.title)}`,
-    undo: () => replay(patch, before, 'undo'),
-    redo: () => replay(before, patch, 'redo'),
-  });
-}
-
 /**
  * PATCH /api/cards/:id. Updates for one card run one at a time (mutation scope), and each sends
  * the latest version the client has seen as expectedVersion. A 409 replaces the cached card with
@@ -230,12 +137,8 @@ function recordEdit(qc: QueryClient, id: number, card: CardDetail, patch: CardPa
  */
 export function useUpdateCard(id: number) {
   const qc = useQueryClient();
-  return useMutation(updateCardMutation(qc, id, true));
-}
-
-function updateCardMutation(qc: QueryClient, id: number, undoable: boolean) {
   const mutationKey = ['updateCard', id] as const;
-  return mutationOptions({
+  return useMutation({
     mutationKey,
     scope: { id: `card-${id}` },
     meta: { errorToast: false },
@@ -247,9 +150,8 @@ function updateCardMutation(qc: QueryClient, id: number, undoable: boolean) {
       return api.patch<CardDetail>(`/api/cards/${id}`, body);
     },
     onMutate: (patch) => {
-      const before = undoable ? undoPatch(cachedCard(qc, id), patch) : null;
       const fields = optimisticFields(patch);
-      if (Object.keys(fields).length === 0) return { before, boardCancelled: false };
+      if (Object.keys(fields).length === 0) return;
       // A refetch already on its way (a live refresh) would land on top of these values, and a
       // quick second change (another label) would start from what it brought back.
       const boardFetching = qc.getQueryState(qk.board)?.fetchStatus === 'fetching';
@@ -258,10 +160,9 @@ function updateCardMutation(qc: QueryClient, id: number, undoable: boolean) {
       }
       qc.setQueryData<CardDetail>(qk.card(id), (c) => (c ? { ...c, ...fields } : c));
       setBoard(qc, (b) => ({ ...b, cards: b.cards.map((c) => (c.id === id ? { ...c, ...fields } : c)) }));
-      return { before, boardCancelled: boardFetching && qc.getQueryData(qk.board) !== undefined };
+      return { boardCancelled: boardFetching && qc.getQueryData(qk.board) !== undefined };
     },
-    onSuccess: (card, patch, context) => {
-      if (context?.before) recordEdit(qc, id, card, patch, context.before);
+    onSuccess: (card, patch) => {
       if (patch.parentId !== undefined || patch.kind !== undefined) {
         // Filing under (or out of) a work card changes that card's ticket list and the board groups.
         void qc.invalidateQueries({ queryKey: qk.cards });
@@ -282,9 +183,7 @@ function updateCardMutation(qc: QueryClient, id: number, undoable: boolean) {
       const serverCard = conflictCard(err);
       if (serverCard) {
         applyCardDetail(qc, serverCard);
-        // An undo or redo has no draft to review: say it was left alone.
-        const message = undoable ? CONFLICT_MESSAGE : `${quoted(serverCard.title)} changed on another device, so it was left as it is.`;
-        toast(message, { kind: 'warning' });
+        toast(CONFLICT_MESSAGE, { kind: 'warning' });
         return;
       }
       if (isApiError(err, 'unauthenticated')) return; // the login page takes over
@@ -373,11 +272,7 @@ function isStaleBoard(err: unknown): boolean {
  */
 export function useMoveCard() {
   const qc = useQueryClient();
-  return useMutation(moveCardMutation(qc, true));
-}
-
-function moveCardMutation(qc: QueryClient, undoable: boolean) {
-  return mutationOptions({
+  return useMutation({
     mutationKey: [...BOARD_ORDER_KEY, 'move'],
     scope: BOARD_ORDER_SCOPE,
     meta: { errorToast: false },
@@ -397,15 +292,6 @@ function moveCardMutation(qc: QueryClient, undoable: boolean) {
       qc.setQueryData(qk.board, moveCardLocally(board, v.cardId, v.toColumnId, v.afterCardId));
     },
     onSuccess: (res, v) => {
-      const origin = moveOrigins.get(v);
-      if (undoable && origin && (origin.columnId !== v.toColumnId || origin.afterCardId !== v.afterCardId)) {
-        const back: MoveVars = { cardId: v.cardId, toColumnId: origin.columnId, afterCardId: origin.afterCardId };
-        recordUndo({
-          label: `moved ${quoted(res.card.title)} to ${columnName(qc, v.toColumnId)}`,
-          undo: () => runMutation(qc, moveCardMutation(qc, false), { ...back }),
-          redo: () => runMutation(qc, moveCardMutation(qc, false), { ...v }),
-        });
-      }
       const later = opsAfter(qc, v);
       const movedAgain = cardsMovedBy(later);
       let consistent = true;
@@ -495,42 +381,7 @@ function moveCardsFailure(err: unknown): string {
  */
 export function useMoveCards() {
   const qc = useQueryClient();
-  return useMutation(moveCardsMutation(qc, true));
-}
-
-/**
- * Puts moved cards back where they came from: in the order they were sent, each run of cards that
- * sat together in one column as one move-many (a card's anchor may be the one put back before it).
- */
-export function moveBackGroups(cardIds: number[], origins: ReadonlyMap<number, { columnId: number; afterCardId: number | null }>): MoveCardsVars[] {
-  const groups: MoveCardsVars[] = [];
-  for (const id of cardIds) {
-    const o = origins.get(id);
-    if (!o) continue;
-    const last = groups[groups.length - 1];
-    if (last && last.toColumnId === o.columnId && o.afterCardId === last.cardIds[last.cardIds.length - 1]) last.cardIds.push(id);
-    else groups.push({ cardIds: [id], toColumnId: o.columnId, afterCardId: o.afterCardId });
-  }
-  return groups;
-}
-
-function recordMoveMany(qc: QueryClient, v: MoveCardsVars, origins: ReadonlyMap<number, MoveOrigin>): void {
-  const moved = v.cardIds.some((id) => origins.get(id)?.columnId !== v.toColumnId) || v.afterCardId !== origins.get(v.cardIds[0]!)?.afterCardId;
-  if (!moved) return;
-  const n = v.cardIds.length;
-  const what = n === 1 ? quoted(origins.get(v.cardIds[0]!)?.title) : `${n} cards`;
-  const groups = moveBackGroups(v.cardIds, origins);
-  recordUndo({
-    label: `moved ${what} to ${columnName(qc, v.toColumnId)}`,
-    undo: async () => {
-      for (const g of groups) await runMutation(qc, moveCardsMutation(qc, false), { ...g, cardIds: [...g.cardIds] });
-    },
-    redo: () => runMutation(qc, moveCardsMutation(qc, false), { ...v, cardIds: [...v.cardIds] }),
-  });
-}
-
-function moveCardsMutation(qc: QueryClient, undoable: boolean) {
-  return mutationOptions({
+  return useMutation({
     mutationKey: [...BOARD_ORDER_KEY, 'move-many'],
     scope: BOARD_ORDER_SCOPE,
     meta: { errorToast: false },
@@ -548,8 +399,6 @@ function moveCardsMutation(qc: QueryClient, undoable: boolean) {
       qc.setQueryData(qk.board, moveCardsLocally(board, v));
     },
     onSuccess: (res, v) => {
-      const origins = moveCardsOrigins.get(v);
-      if (undoable && origins) recordMoveMany(qc, v, origins);
       const later = opsAfter(qc, v);
       const fresh = new Map(res.cards.map((c) => [c.id, c] as const));
       setBoard(qc, (b) => {
@@ -651,40 +500,12 @@ export function useSetResolution() {
  */
 export function useSetParent() {
   const qc = useQueryClient();
-  return useMutation(setParentMutation(qc, true));
-}
-
-interface SetParentVars {
-  cardId: number;
-  parentId: number | null;
-}
-
-const parentBefore = new WeakMap<SetParentVars, number | null>();
-
-function setParentMutation(qc: QueryClient, undoable: boolean) {
-  return mutationOptions({
-    mutationFn: async (v: SetParentVars) => {
+  return useMutation({
+    mutationFn: async (v: { cardId: number; parentId: number | null }) => {
       const current = await api.get<CardDetail>(`/api/cards/${v.cardId}`);
-      parentBefore.set(v, current.parentId);
       return api.patch<CardDetail>(`/api/cards/${v.cardId}`, { expectedVersion: current.version, parentId: v.parentId });
     },
     onSuccess: (card, v) => {
-      const before = parentBefore.get(v);
-      if (undoable && before !== undefined && before !== v.parentId) {
-        // Only while it is still filed where this left it.
-        const replay = async (from: number | null, to: number | null, verb: 'undo' | 'redo') => {
-          const now = await api.get<CardDetail>(`/api/cards/${v.cardId}`).catch((err: unknown) => {
-            throw new CannotUndo(`Couldn't ${verb}. ${errorMessage(err)}`);
-          });
-          if (now.parentId !== from) throw new CannotUndo(`Can't ${verb}: ${quoted(now.title)} changed since.`);
-          await runMutation(qc, setParentMutation(qc, false), { cardId: v.cardId, parentId: to });
-        };
-        recordUndo({
-          label: v.parentId === null ? `took ${quoted(card.title)} out of its work card` : `filed ${quoted(card.title)} under a work card`,
-          undo: () => replay(v.parentId, before, 'undo'),
-          redo: () => replay(before, v.parentId, 'redo'),
-        });
-      }
       applyCardDetail(qc, card);
       invalidateActivity(qc, card.id);
       if (v.parentId !== null) invalidateActivity(qc, v.parentId);
@@ -698,22 +519,9 @@ function setParentMutation(qc: QueryClient, undoable: boolean) {
 
 export function useDeleteCard() {
   const qc = useQueryClient();
-  return useMutation(deleteCardMutation(qc, true));
-}
-
-function deleteCardMutation(qc: QueryClient, undoable: boolean) {
-  return mutationOptions({
+  return useMutation({
     mutationFn: (id: number) => api.del(`/api/cards/${id}`),
-    // The server takes a repeat calmly; only a real change goes on the undo stack.
-    onMutate: (id) => ({ place: placeOf(qc, id) }),
-    onSuccess: (_d, id, context) => {
-      if (undoable && context?.place !== 'trash') {
-        recordUndo({
-          label: `deleted ${quoted(cachedTitle(qc, id))}`,
-          undo: () => runMutation(qc, restoreCardMutation(qc, 'undelete', false), id),
-          redo: () => runMutation(qc, deleteCardMutation(qc, false), id),
-        });
-      }
+    onSuccess: (_d, id) => {
       const linked = (qc.getQueryData<BoardResponse>(qk.board)?.cards.find((c) => c.id === id)?.linkCount ?? 0) > 0;
       setBoard(qc, (b) => removeTile(b, id));
       // A trashed blocker no longer blocks anything.
@@ -736,25 +544,9 @@ function deleteCardMutation(qc: QueryClient, undoable: boolean) {
 /** POST /api/cards/:id/undelete (out of Trash) or /restore (out of the archive). */
 export function useRestoreCard(kind: 'undelete' | 'restore') {
   const qc = useQueryClient();
-  return useMutation(restoreCardMutation(qc, kind, true));
-}
-
-function restoreCardMutation(qc: QueryClient, kind: 'undelete' | 'restore', undoable: boolean) {
-  return mutationOptions({
+  return useMutation({
     mutationFn: (id: number) => api.post<CardDetail>(`/api/cards/${id}/${kind}`),
-    // A second restore (the toast's Undo after Ctrl+Z already did it) changes nothing: not recorded.
-    onMutate: (id) => ({ place: placeOf(qc, id) }),
-    onSuccess: (card, _id, context) => {
-      if (undoable && context?.place !== 'board') {
-        // Undoing a restore puts it back: in Trash, or in the archive.
-        const putBack = () =>
-          kind === 'undelete' ? runMutation(qc, deleteCardMutation(qc, false), card.id) : runMutation(qc, archiveCardMutation(qc, false), card.id);
-        recordUndo({
-          label: `restored ${quoted(card.title)} from ${kind === 'undelete' ? 'Trash' : 'the archive'}`,
-          undo: putBack,
-          redo: () => runMutation(qc, restoreCardMutation(qc, kind, false), card.id),
-        });
-      }
+    onSuccess: (card) => {
       applyCardDetail(qc, card);
       invalidateActivity(qc, card.id);
       void qc.invalidateQueries({ queryKey: qk.cardLists });
@@ -764,32 +556,6 @@ function restoreCardMutation(qc: QueryClient, kind: 'undelete' | 'restore', undo
       // e.g. 409 card_deleted when restoring from the archive: show the card's real state.
       void qc.invalidateQueries({ queryKey: qk.card(id) });
       void qc.invalidateQueries({ queryKey: qk.board });
-    },
-  });
-}
-
-// ---- archive ----
-
-export function useArchiveCard() {
-  const qc = useQueryClient();
-  return useMutation(archiveCardMutation(qc, true));
-}
-
-function archiveCardMutation(qc: QueryClient, undoable: boolean) {
-  return mutationOptions({
-    mutationFn: (id: number) => api.post<CardDetail>(`/api/cards/${id}/archive`),
-    onMutate: (id) => ({ place: placeOf(qc, id) }),
-    onSuccess: (card, _id, context) => {
-      if (undoable && context?.place !== 'archive') {
-        recordUndo({
-          label: `archived ${quoted(card.title)}`,
-          undo: () => runMutation(qc, restoreCardMutation(qc, 'restore', false), card.id),
-          redo: () => runMutation(qc, archiveCardMutation(qc, false), card.id),
-        });
-      }
-      applyCardDetail(qc, card);
-      invalidateActivity(qc, card.id);
-      void qc.invalidateQueries({ queryKey: qk.cardLists });
     },
   });
 }

@@ -12,21 +12,9 @@ Moving a card:
 - **Drag it** with the mouse, or long-press and drag on a phone.
 - **Keyboard:** focus a card, press `Space` to pick it up, use the arrow keys, and press `Space` again to drop it.
   Screen readers announce each step.
-- **Move to…** in the card (or its menu) picks a column and puts the card at the top or bottom.
-
-**Right-click a card** for its menu: Open, Move to…, Select, Archive (in Done) and Delete. With the keyboard, focus a
-card and press the `Menu` key or `Shift+F10`. On a touch screen, the card's **⋯** button opens the same menu.
-
-**Several cards at once:** `Ctrl`-click (`⌘`-click on a Mac) cards to select them, or choose **Select** in a card's
-menu. A bar at the bottom shows how many are selected. Drag any selected card and they all move together, in board
-order. **Move to…** in the bar (or "Move N cards to…" in a selected card's menu) does the same. `Esc` or **Clear**
-drops the selection.
+- **Move to…** in the card (or its **⋯** menu) picks a column and puts the card at the top or bottom.
 
 The filter bar narrows the board by text, label, priority, severity, due date or (with [Teams](#teams) on) assignee.
-
-The board and an open card stay current by themselves: a change made in another browser, through the API or on the
-submit page shows up within a moment, without a reload. (Behind a proxy that holds the stream back, it can take up
-to a minute; see [Remote access](REMOTE-ACCESS.md).)
 
 Done shows the 50 most recently finished cards. Older ones are a click away (**Show N older cards**), and **Archive
 all cards…** in the column menu clears Done out completely. Archived cards stay searchable.
@@ -47,8 +35,7 @@ Inside a card you'll find:
 - **Attachments.** Drag files in, paste a screenshot, or pick a file. Images show inline and logs open in a viewer.
 - **Linked cards:** "related to", "blocks" or "blocked by". A card that's blocked by an open card moves to
   Blocked/Waiting by itself, and it can't be marked done until the blocker is.
-- **Labels**, managed from the main menu. Pick a color from the palette, or any other color with the picker or as
-  `#hex` / `rgb(r, g, b)`; the label's text switches to light or dark to stay readable.
+- **Labels**, managed from the main menu.
 
 ### Work cards
 
@@ -62,9 +49,6 @@ blocked).
 Tickets whose work card is in another column sit under a folder header. **Drag the header** to another column and
 all its tickets move with it, folded or not. On a phone, long-press it first. With the keyboard, focus it, press
 `Space`, use the left and right arrow keys, and press `Space` again to drop it.
-
-Move a work card to another column (outside Done) while some of its open tickets sit elsewhere, and a message offers
-to bring them along: **Move them** puts them under it.
 
 A folder moves all at once or not at all. If one ticket is blocked and you're dragging into Done, or one went to the
 Trash on another device, nothing moves and a message tells you which. With a filter on, only the tickets you can see
@@ -105,8 +89,8 @@ bell, which shows (to admins) only while the submit page is on, and lists nothin
 
 ## Who has what
 
-*With [Teams](#teams) on.* A card can be **assigned** to one person: pick them under **Assignee** in the card (or in the
-**Add ticket** form, to assign it as it's created), or press **Assign to me**. Their initials show on the card's tile (hover for the full name). Deactivated people can't be given
+*With [Teams](#teams) on.* A card can be **assigned** to one person: pick them under **Assignee** in the card, or press
+**Assign to me**. Their initials show on the card's tile (hover for the full name). Deactivated people can't be given
 cards; one who still has a card keeps it until someone changes it.
 
 Two pages in the top bar sort out the work:
@@ -255,8 +239,7 @@ working while your account is deactivated.
   `#hex` or `rgb(r, g, b)`, plus the corner style. Dark and Light each have their own colors; while the customizer is
   open the page shows the mode you're editing. Hover and text shades of the accents are worked out for you and kept
   readable, and it warns when text drops below a 4.5:1 contrast. Each color has its own reset, and **Reset Dark/Light
-  colors** undoes a whole mode. The six surface colors start folded under **Surfaces**, with a strip showing their
-  current colors; click it to edit them.
+  colors** undoes a whole mode.
 
 Everything here is saved on that device only. The bell's sound is under **Account → Notification sound**.
 
@@ -283,44 +266,7 @@ admins.
 | `n` | New card in Triage |
 | `Shift+N` | Add ticket |
 | `/` | Search |
-| `Esc` | Close the top menu, dialog or card; with nothing open, clear the card selection |
-| `Ctrl/⌘ + click` | Select or deselect a card |
-| `Menu` or `Shift+F10` | Open the focused card's menu |
+| `Esc` | Close the top menu, dialog or card |
 | `Space`, arrows, `Space` | Move the focused card |
 | `Enter` | Accept the Mark done dialog |
 | `Ctrl/⌘ + Enter` | Save the description or work-log note you're editing |
-| `Ctrl/⌘ + Z` | Undo your last change (outside a text field) |
-| `Ctrl/⌘ + Shift + Z` or `Ctrl + Y` | Redo it |
-
-In a field that takes Markdown (descriptions, work-log notes, resolution notes, templates), these format the selected
-text, or the line the cursor is on. Pressing one again takes the formatting off, and the field's own `Ctrl/⌘ + Z`
-undoes it like typing. Hover **Markdown supported** above a description to see them.
-
-| Key | |
-|---|---|
-| `Ctrl/⌘ + B` | **Bold** |
-| `Ctrl/⌘ + I` | *Italic* |
-| `Ctrl/⌘ + E` | `Code` |
-| `Ctrl/⌘ + K` | Link (a selected web address becomes the link's target) |
-| `Ctrl/⌘ + Shift + X` | ~~Strikethrough~~ |
-| `Ctrl/⌘ + Shift + 8` | Bulleted list |
-| `Ctrl/⌘ + Shift + 7` | Numbered list |
-| `Ctrl/⌘ + Shift + .` | Quote |
-
-### Undo
-
-`Ctrl/⌘ + Z` takes back your last change in this browser tab: a new card or ticket, an edit to a card's fields,
-a move, a delete, an archive or a restore. `Ctrl/⌘ + Shift + Z` (or `Ctrl + Y`) does it
-again. A toast says what was undone.
-
-- It remembers your last 20 changes in this tab, and forgets them when you reload.
-- Undoing a new card moves it to Trash; redo brings it back with the same ticket number. Notifications it already
-  sent (Discord, the bell) aren't taken back.
-- An edit can't be undone once the card has changed since, on another device say: the toast tells you.
-- Moves in and out of Done can be undone too, but a card put back in Done gets a new completion time and loses its
-  resolution.
-- Undoing a move of several cards puts them back one block at a time. If the board changed meanwhile and one block
-  can't go back, the others stay where undo put them.
-- Comments, checklists, attachments, links and **Mark done** aren't undoable.
-- In a text field, `Ctrl/⌘ + Z` undoes your typing instead. With a menu or dialog open it does nothing; with a card
-  open it works.

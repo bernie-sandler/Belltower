@@ -17,12 +17,6 @@ test('a preset and a typed color restyle the app, stay after a reload, and reset
   const dialog = page.getByRole('dialog', { name: 'Theme Customizer' });
   await expect(dialog.getByRole('radio', { name: 'System' })).toHaveAttribute('aria-checked', 'true');
 
-  // Surfaces start folded away; the summary opens them.
-  const background = dialog.getByRole('textbox', { name: 'Background', exact: true });
-  await expect(background).toBeHidden();
-  await dialog.getByText('Surfaces', { exact: true }).click();
-  await expect(background).toBeVisible();
-
   await dialog.getByRole('radio', { name: /^Ember/ }).click();
   await expect(dialog.getByRole('radio', { name: /^Ember/ })).toHaveAttribute('aria-checked', 'true');
   expect(await cssVar(page, '--bg')).toBe('#0e0d0b');

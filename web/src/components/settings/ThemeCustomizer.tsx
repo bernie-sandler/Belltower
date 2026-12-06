@@ -3,7 +3,7 @@
 // you edit and is saved on this device (lib/theme.ts, lib/customTheme.ts). While it's open, the page
 // shows the mode being edited.
 
-import { AlertTriangle, ChevronRight, Moon, RotateCcw, Sun } from 'lucide-react';
+import { AlertTriangle, Moon, RotateCcw, Sun } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { parseColor, rgbText } from '../../lib/colors';
 import {
@@ -127,42 +127,20 @@ export function ThemeCustomizer({ onClose }: { onClose: () => void }) {
               ))}
             </div>
 
-            {GROUPS.map((group) => {
-              const roles = ROLES.filter((r) => r.group === group);
-              const rows = roles.map((role) => (
-                <ColorRow
-                  key={`${mode}-${role.id}`}
-                  role={role}
-                  value={palette[role.id]}
-                  changed={role.id in mt.colors}
-                  onChange={(c) => update(withColor(mt, mode, role.id, c))}
-                />
-              ));
-              // Surfaces are the colors a preset mostly settles: folded away until asked for, with a
-              // strip of their current colors so nothing changes out of sight.
-              if (group === 'Surfaces') {
-                return (
-                  <details key={group} className="theme-group theme-group-fold">
-                    <summary className="theme-heading">
-                      <ChevronRight size={14} className="theme-fold-chevron" aria-hidden />
-                      <span>{group}</span>
-                      <span className="theme-fold-swatches" aria-hidden>
-                        {roles.map((r) => (
-                          <span key={r.id} style={{ background: palette[r.id] }} />
-                        ))}
-                      </span>
-                    </summary>
-                    <div className="theme-group">{rows}</div>
-                  </details>
-                );
-              }
-              return (
-                <section key={group} className="theme-group" aria-label={group}>
-                  <h4 className="theme-heading">{group}</h4>
-                  {rows}
-                </section>
-              );
-            })}
+            {GROUPS.map((group) => (
+              <section key={group} className="theme-group" aria-label={group}>
+                <h4 className="theme-heading">{group}</h4>
+                {ROLES.filter((r) => r.group === group).map((role) => (
+                  <ColorRow
+                    key={`${mode}-${role.id}`}
+                    role={role}
+                    value={palette[role.id]}
+                    changed={role.id in mt.colors}
+                    onChange={(c) => update(withColor(mt, mode, role.id, c))}
+                  />
+                ))}
+              </section>
+            ))}
 
             {issues.length > 0 && (
               <div className="notice notice-warning notice-row theme-issues" role="status">

@@ -46,8 +46,6 @@ type Props = Omit<ComponentProps<'textarea'>, 'value' | 'onChange'> & {
   value: string;
   onValueChange: (value: string) => void;
   people: readonly UserRef[];
-  /** Markdown shortcuts (see AutoGrowTextarea). */
-  markdown?: boolean;
 };
 
 export function MentionTextarea({ value, onValueChange, people, onKeyDown, ref, className, ...rest }: Props) {
