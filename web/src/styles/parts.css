@@ -1288,6 +1288,22 @@ a.topnav-item {
   gap: 3px;
 }
 
+.theme-fold-swatches {
+  flex-wrap: wrap;
+}
+
+.theme-fold-edited {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.theme-advanced > .theme-group + .theme-group {
+  margin-top: 12px;
+}
+
 .theme-fold-swatches > span {
   width: 14px;
   height: 14px;

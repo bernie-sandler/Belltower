@@ -255,8 +255,8 @@ working while your account is deactivated.
   `#hex` or `rgb(r, g, b)`, plus the corner style. Dark and Light each have their own colors; while the customizer is
   open the page shows the mode you're editing. Hover and text shades of the accents are worked out for you and kept
   readable, and it warns when text drops below a 4.5:1 contrast. Each color has its own reset, and **Reset Dark/Light
-  colors** undoes a whole mode. The six surface colors start folded under **Surfaces**, with a strip showing their
-  current colors; click it to edit them.
+  colors** undoes a whole mode. The 14 color fields start folded under **Advanced**, with a strip showing the current
+  colors and *edited* when any differ from the preset; click it to edit them.
 
 Everything here is saved on that device only. The bell's sound is under **Account → Notification sound**.
 

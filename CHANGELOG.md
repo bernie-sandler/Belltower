@@ -27,8 +27,8 @@ the container log on start, and in every backup export.
   `E` code, `K` link, `Shift + 8` / `Shift + 7` lists, `Shift + .` quote, `Shift + X` strikethrough. Press one again
   to undo the formatting.
 - **Any color for a label.** Below the palette, pick a custom color or type a hex code (`#3a1f5c`) or `rgb()`.
-- **A tidier Theme Customizer.** The surface colors fold away under **Surfaces**, with a strip of the current
-  colors, until you open them.
+- **A tidier Theme Customizer.** Every color field folds away under **Advanced**, with a strip of the current colors,
+  until you open it. Presets, corners and contrast warnings stay in view.
 - **Fix: a long work card title no longer widens Add ticket.** The **Part of** list stays inside the dialog and
   cuts long titles short, instead of letting the dialog scroll sideways on a phone.
 
