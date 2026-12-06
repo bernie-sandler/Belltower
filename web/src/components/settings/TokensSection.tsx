@@ -23,7 +23,7 @@ export function TokensSection({ mine = false }: { mine?: boolean }) {
   // Admins get everyone's tokens from the server; members only their own.
   const tokens = mine ? all?.filter((t) => t.owner !== null && t.owner.id === me?.id) : all;
   const { data: settings } = useSettings();
-  const { create, revoke } = useTokenActions();
+  const { create, revoke, remove, removeRevoked } = useTokenActions();
   const [name, setName] = useState('');
   const [scope, setScope] = useState<TokenScope>('full');
   const [canComplete, setCanComplete] = useState(false);
@@ -31,6 +31,7 @@ export function TokensSection({ mine = false }: { mine?: boolean }) {
   const [fresh, setFresh] = useState<{ token: string; info: ApiTokenInfo } | null>(null);
   const [revoking, setRevoking] = useState<ApiTokenInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const revokedCount = tokens?.filter((t) => t.revokedAt).length ?? 0;
   const base = settings?.general.appUrl || window.location.origin;
   // "localhost" only works on this computer; a monitor on another machine needs this machine's address.
   const local = !settings?.general.appUrl && /^(localhost|127\.|\[::1\])/.test(window.location.hostname);
@@ -101,7 +102,18 @@ export function TokensSection({ mine = false }: { mine?: boolean }) {
                     ? `last used ${formatDateTime(t.lastUsedAt, now)}`
                     : 'never used'}
               </span>
-              {!t.revokedAt && (
+              {t.revokedAt ? (
+                // A revoked token no longer works: deleting it only tidies the list, so no confirm.
+                <button
+                  type="button"
+                  className="btn btn-sm btn-subtle"
+                  aria-label={`Delete “${t.name}”`}
+                  disabled={remove.isPending}
+                  onClick={() => remove.mutate(t.id)}
+                >
+                  Delete
+                </button>
+              ) : (
                 <button type="button" className="btn btn-sm btn-subtle" onClick={() => setRevoking(t)}>
                   Revoke
                 </button>
@@ -109,6 +121,22 @@ export function TokensSection({ mine = false }: { mine?: boolean }) {
             </li>
           ))}
         </ul>
+      )}
+      {revokedCount > 0 && (
+        <div className="editor-actions">
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={removeRevoked.isPending}
+            onClick={() =>
+              removeRevoked.mutate(mine, {
+                onSuccess: (r) => toast(r.deleted === 1 ? 'Deleted 1 revoked token' : `Deleted ${r.deleted} revoked tokens`, { kind: 'success' }),
+              })
+            }
+          >
+            Delete all revoked ({revokedCount})
+          </button>
+        </div>
       )}
 
       <form

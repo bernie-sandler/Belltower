@@ -4,6 +4,7 @@
 
 import {
   ApiTokenBody,
+  DeleteRevokedTokensBody,
   DiscordSettingsBody,
   NotifyAlertsBody,
   NotifyChannelBody,
@@ -38,7 +39,7 @@ import {
   updateTeamsSettings,
 } from '../../services/settings';
 import { resetStatusLinks } from '../../services/status';
-import { createToken, listTokens, revokeToken } from '../../services/tokens';
+import { createToken, deleteRevokedTokens, deleteToken, listTokens, revokeToken } from '../../services/tokens';
 import { ADMIN } from '../guard';
 import { idParam, parse } from '../util';
 
@@ -127,7 +128,7 @@ export function registerSettingsRoutes(app: FastifyInstance, deps: AppDeps): voi
     return reply.status(204).send();
   });
 
-  // ---- API tokens: admins see and revoke everyone's, members only their own ----
+  // ---- API tokens: admins see, revoke and delete everyone's, members only their own ----
   const ownerScope = (req: FastifyRequest) => (req.user!.role === 'admin' ? {} : { ownerId: req.user!.id });
   app.get('/api/tokens', async (req) => listTokens(req.ctx, ownerScope(req)));
   app.post('/api/tokens', async (req, reply) => {
@@ -139,5 +140,14 @@ export function registerSettingsRoutes(app: FastifyInstance, deps: AppDeps): voi
   app.delete('/api/tokens/:id', async (req, reply) => {
     revokeToken(req.ctx, idParam(req), ownerScope(req));
     return reply.status(204).send();
+  });
+  // Deleting takes a revoked token off the list for good (DELETE above only revokes).
+  app.post('/api/tokens/:id/delete', async (req, reply) => {
+    deleteToken(req.ctx, idParam(req), ownerScope(req));
+    return reply.status(204).send();
+  });
+  app.post('/api/tokens/delete-revoked', async (req) => {
+    const { mine } = parse(DeleteRevokedTokensBody, req.body ?? {});
+    return { deleted: deleteRevokedTokens(req.ctx, mine ? { ownerId: req.user!.id } : ownerScope(req)) };
   });
 }

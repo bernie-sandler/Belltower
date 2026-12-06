@@ -393,6 +393,13 @@ const v13 = `
 ALTER TABLE api_tokens ADD COLUMN rings_bell INTEGER NOT NULL DEFAULT 0 CHECK (rings_bell IN (0, 1));
 `;
 
+// 1.8: revoked tokens can be deleted so they stop piling up in Settings. History points at token rows
+// (activity.token_id, append-only), so deleting keeps the row and deleted_at hides it from the list;
+// the activity log still names the token.
+const v14 = `
+ALTER TABLE api_tokens ADD COLUMN ${tsNull('deleted_at')};
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, name: 'initial schema', sql: v1 },
   { version: 2, name: 'card severity', sql: v2 },
@@ -407,6 +414,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 11, name: 'tag-restricted accounts', sql: v11 },
   { version: 12, name: 'deleted people', sql: v12 },
   { version: 13, name: 'tokens that ring the bell', sql: v13 },
+  { version: 14, name: 'deleted API tokens', sql: v14 },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]!.version;

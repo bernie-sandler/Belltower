@@ -647,6 +647,10 @@ export const ApiTokenBody = z.object({
 });
 export type ApiTokenBody = z.infer<typeof ApiTokenBody>;
 
+/** POST /api/tokens/delete-revoked. `mine`: only the caller's own, for an admin on Account → Your tokens. */
+export const DeleteRevokedTokensBody = z.object({ mine: z.boolean().default(false) }).default({ mine: false });
+export type DeleteRevokedTokensBody = z.infer<typeof DeleteRevokedTokensBody>;
+
 /** Most ids one GET /api/v1/cards call takes, and most tickets one updatedSince call returns. */
 export const API_TICKET_IDS_MAX = 100;
 export const API_TICKETS_PAGE = 200;

@@ -156,6 +156,50 @@ describe('API tokens and /api/v1', () => {
     expect((await kuma(2)).json().status).toBe('ignored');
   });
 
+  it('deletes only revoked tokens; history still names a deleted token', async () => {
+    const { c, token, info } = await setup();
+    // The token files a ticket, so the activity log points at it.
+    const filed = (await v1(token, '/api/v1/cards', { title: 'Disk alert' })).json();
+    expect((await c('POST', `/api/tokens/${info.id}/delete`)).json()).toMatchObject({ error: 'token_active' });
+
+    expect((await c('DELETE', `/api/tokens/${info.id}`)).statusCode).toBe(204);
+    expect((await c('POST', `/api/tokens/${info.id}/delete`)).statusCode).toBe(204);
+    expect((await c('GET', '/api/tokens')).json()).toEqual([]);
+    // Deleted is gone: a second delete is a 404.
+    expect((await c('POST', `/api/tokens/${info.id}/delete`)).statusCode).toBe(404);
+    expect(listActivity(app.ctx, filed.card.id).find((a) => a.tokenId === info.id)?.tokenName).toBe('Uptime Kuma');
+  });
+
+  it('deletes every revoked token at once: admins everyone’s, members only their own', async () => {
+    app = await makeApp();
+    const admin = await setupAndLogin(app);
+    const c = client(app.app, admin);
+    const asSam = client(app.app, (await addPerson(app, admin, 'sam')).cookie);
+    const make = async (call: typeof c, name: string, revoke: boolean) => {
+      const id = (await call('POST', '/api/tokens', { name })).json().info.id as number;
+      if (revoke) await call('DELETE', `/api/tokens/${id}`);
+      return id;
+    };
+    const adminOld = await make(c, 'Admin old', true);
+    await make(c, 'Admin live', false);
+    const samOld = await make(asSam, 'Sam old', true);
+    await make(asSam, 'Sam older', true);
+    await make(asSam, 'Sam live', false);
+
+    // A member can't delete someone else's token, and their bulk delete leaves others' alone.
+    expect((await asSam('POST', `/api/tokens/${adminOld}/delete`)).statusCode).toBe(404);
+    expect((await asSam('POST', '/api/tokens/delete-revoked')).json()).toEqual({ deleted: 2 });
+    expect((await asSam('GET', '/api/tokens')).json().map((t: { name: string }) => t.name)).toEqual(['Sam live']);
+    expect((await c('POST', `/api/tokens/${samOld}/delete`)).statusCode).toBe(404);
+
+    // An admin's Account page (mine) clears only their own.
+    await make(asSam, 'Sam again', true);
+    expect((await c('POST', '/api/tokens/delete-revoked', { mine: true })).json()).toEqual({ deleted: 1 });
+    expect((await c('GET', '/api/tokens')).json().map((t: { name: string }) => t.name)).toEqual(['Sam live', 'Admin live', 'Sam again']);
+    expect((await c('POST', '/api/tokens/delete-revoked')).json()).toEqual({ deleted: 1 });
+    expect((await c('GET', '/api/tokens')).json().map((t: { name: string }) => t.name)).toEqual(['Sam live', 'Admin live']);
+  });
+
   it('lists tokens newest first, revoked last', () => {
     const t = makeCtx();
     try {

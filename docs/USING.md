@@ -242,7 +242,8 @@ admin, and `APP_PASSWORD` can set its password, so there's always a way back in 
 devices; the owner's can't be changed here while `APP_PASSWORD` sets it), **Notifications** (with Teams on: what
 reaches you, and where; see [Watching, mentions and the bell](#watching-mentions-and-the-bell)), and **Your tokens**:
 API tokens that act as you. What a token does shows in the history as "via API token" with your name, and it stops
-working while your account is deactivated.
+working while your account is deactivated. A revoked token stays listed until you **Delete** it, or use **Delete all
+revoked**; the history still names it afterwards.
 
 ## Theme Customizer
 
