@@ -170,8 +170,4 @@ export function installTransport(backend: DemoBackend): void {
   }
 
   window.XMLHttpRequest = DemoXHR;
-
-  // Live updates come from a server, and there's only this tab here: without EventSource the app
-  // doesn't open the stream (api/liveEvents.ts), and its polling still runs.
-  Object.defineProperty(window, 'EventSource', { value: undefined, configurable: true, writable: true });
 }

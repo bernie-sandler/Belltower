@@ -315,7 +315,7 @@ function TemplateEditor({
         </fieldset>
         <label className="field">
           <span className="field-label">Description (Markdown)</span>
-          <AutoGrowTextarea className="input" rows={3} markdown value={description} onChange={(e) => setDescription(e.target.value)} />
+          <AutoGrowTextarea className="input" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
         </label>
         <label className="field">
           <span className="field-label">Checklist</span>

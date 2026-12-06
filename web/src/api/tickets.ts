@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AiStatus, BulkDraft, CardDetail, CreateTicketBody, ImportPreview, TicketDraft } from '@tt/shared';
-import { applyCardDetail, recordCreate } from './cards';
+import { applyCardDetail } from './cards';
 import { api } from './client';
 import { qk } from './keys';
 
@@ -49,7 +49,6 @@ export function useCreateTicket() {
     mutationFn: (body: CreateTicketBody) => api.post<CardDetail>('/api/tickets', body),
     meta: { errorToast: false },
     onSuccess: (card) => {
-      recordCreate(qc, card);
       applyCardDetail(qc, card);
       void qc.invalidateQueries({ queryKey: qk.board });
       if (card.parentId !== null) {

@@ -22,7 +22,8 @@ import {
 } from 'lucide-react';
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { completionBlocked, sortedColumns, useBoard } from '../../api/board';
-import { useArchiveCard, useCard, useDeleteCard, useMoveCard, useRestoreCard } from '../../api/cards';
+import { useArchiveCard } from '../../api/cardParts';
+import { useCard, useDeleteCard, useMoveCard, useRestoreCard } from '../../api/cards';
 import { useBellShown, useTeams } from '../../api/config';
 import { useMarkCardSeen, useWatchCard } from '../../api/notifications';
 import { isApiError } from '../../api/client';

@@ -8,22 +8,6 @@ teamsOnForEachTest();
 
 const queueRow = (page: import('@playwright/test').Page, title: string) => page.locator('.queue-row', { hasText: title });
 
-test('Add ticket can assign the new ticket', async ({ page, api }) => {
-  const title = unique('Assigned at birth');
-  const { id } = await me(api);
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Add ticket' }).click();
-  await page.getByRole('menuitem', { name: /Blank ticket/ }).click();
-  await page.getByPlaceholder('Short summary of the problem').fill(title);
-  const dialog = page.getByRole('dialog', { name: 'New ticket' });
-  await expect(dialog.getByRole('combobox', { name: 'Assignee' })).toHaveValue('');
-  await dialog.getByRole('button', { name: 'Assign to me' }).click();
-  await expect(dialog.getByRole('combobox', { name: 'Assignee' })).toHaveValue(String(id));
-  await dialog.getByRole('button', { name: 'Create ticket' }).click();
-  await expect(page.getByText(/Ticket \d{6}-\d+ created/)).toBeVisible();
-  await expect.poll(async () => (await api.board()).cards.find((c) => c.title === title)?.assigneeId).toBe(id);
-});
-
 async function me(api: Api) {
   return api.call<{ id: number; displayName: string }>('GET', '/api/me');
 }

@@ -9,11 +9,6 @@
 // A folder header (tickets whose work card is in another column) drags its tickets as one block:
 // they move together in the local copy, and the drop sends them all in one request, so a failure
 // can't leave the folder split between columns.
-//
-// Dragging a card of a multi-selection drags the whole selection the same way: at pick-up the
-// other selected cards leave their lists (the overlay shows a stack), so the sortable lists only
-// ever hold the dragged card. On drop they're put back as one block (in board order) where it
-// landed, and the drop sends them in one move-many request.
 
 import type { DragEndEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core';
 import { arrayMove } from '@dnd-kit/sortable';
@@ -28,45 +23,13 @@ import { parseDndId, parseGroupDndId } from './dnd';
 export type Items = Map<number, number[]>;
 
 interface DragState {
-  /** The dragged cards in order: one card, a folder's tickets, or the selection. */
+  /** The dragged cards in order: one card, or a folder's tickets. */
   activeIds: number[];
   /** Set when a folder is dragged. */
   group: { parentId: number; firstId: number } | null;
-  /** Set when a multi-selection is dragged: the card under the pointer. */
-  lead: number | null;
-  /** Gathering the selection into one block already changed the order. */
-  gathered: boolean;
   items: Items;
   originColumn: number;
   originAfter: number | null;
-}
-
-/** Every selected card on the board (in `items`), in board order: columns as given, then top to bottom. */
-function selectedInOrder(items: Items, columns: Column[], selection: ReadonlySet<number>): number[] {
-  return columns.flatMap((col) => (items.get(col.id) ?? []).filter((id) => selection.has(id)));
-}
-
-/**
- * The selection as one block, in board order, as it would be sent; `items` without the cards
- * the dragged one (`lead`) carries. `gathered` is false when the block already sat together,
- * in that order, so dropping it where it was changes nothing.
- */
-export function gatherSelection(items: Items, columns: Column[], selection: ReadonlySet<number>, lead: number) {
-  const block = selectedInOrder(items, columns, selection);
-  const carried = new Set(block.filter((id) => id !== lead));
-  const next: Items = new Map();
-  for (const [id, list] of items) next.set(id, list.filter((x) => !carried.has(x)));
-  const before = items.get(findColumn(items, lead)!) ?? [];
-  const at = before.indexOf(block[0]!);
-  const gathered = at < 0 || block.some((id, i) => before[at + i] !== id);
-  return { block, items: next, gathered };
-}
-
-/** `items` with the dragged card (`lead`) standing for its whole block again. */
-function expandBlock(items: Items, lead: number, block: number[]): Items {
-  const next: Items = new Map();
-  for (const [id, list] of items) next.set(id, list.flatMap((x) => (x === lead ? block : [x])));
-  return next;
 }
 
 function itemsFromBoard(board: BoardResponse, columns: Column[]): Items {
@@ -90,8 +53,7 @@ export function useBoardDnd(
   board: BoardResponse,
   columns: Column[],
   onMove: (move: MoveVars, onSettled: () => void) => void,
-  onMoveGroup: (move: MoveCardsVars, onSettled: () => void, kind: 'folder' | 'selection') => void,
-  getSelection: () => ReadonlySet<number> = () => new Set(),
+  onMoveGroup: (move: MoveCardsVars, onSettled: () => void) => void,
 ) {
   const derived = useMemo(() => itemsFromBoard(board, columns), [board, columns]);
   const dragRef = useRef<DragState | null>(null);
@@ -127,31 +89,16 @@ export function useBoardDnd(
     if (col === null) return;
     const list = items.get(col) ?? [];
     let activeIds = [first];
-    let startItems: Items = new Map(items);
-    let lead: number | null = null;
-    let gathered = false;
-    const selection = getSelection();
     if (group) {
       // The folder's tickets in this column (collapsed ones too: they're still in the list).
       const kids = new Set(board.cards.filter((c) => c.parentId === group.parentId).map((c) => c.id));
       activeIds = list.filter((id) => kids.has(id));
-    } else if (selection.has(first) && selection.size > 1) {
-      const g = gatherSelection(items, columns, selection, first);
-      if (g.block.length > 1) {
-        activeIds = g.block;
-        startItems = g.items;
-        lead = first;
-        gathered = g.gathered;
-      }
     }
-    // Where the block starts now: for an ungathered selection that's its first card, not the lead.
-    const index = list.indexOf(activeIds[0]!);
+    const index = list.indexOf(first);
     update({
       activeIds,
       group,
-      lead,
-      gathered,
-      items: startItems,
+      items: new Map(items),
       originColumn: col,
       originAfter: index > 0 ? (list[index - 1] ?? null) : null,
     });
@@ -166,7 +113,7 @@ export function useBoardDnd(
     if (!target) return;
     const moving = new Set(state.activeIds);
     if (target.kind === 'card' && moving.has(target.id)) return;
-    const from = findColumn(state.items, state.lead ?? state.activeIds[0]!);
+    const from = findColumn(state.items, state.activeIds[0]!);
     const to = target.kind === 'col' ? target.id : findColumn(state.items, target.id);
     if (from === null || to === null || from === to) return;
 
@@ -181,9 +128,7 @@ export function useBoardDnd(
     }
     const next: Items = new Map(state.items);
     next.set(from, fromList.filter((id) => !moving.has(id)));
-    // A selection's carried cards stay out of the lists until the drop.
-    const shown = state.lead !== null ? [state.lead] : state.activeIds;
-    next.set(to, [...toList.slice(0, index), ...shown, ...toList.slice(index)]);
+    next.set(to, [...toList.slice(0, index), ...state.activeIds, ...toList.slice(index)]);
     update({ ...state, items: next });
   };
 
@@ -193,8 +138,7 @@ export function useBoardDnd(
     if (!state || !over) return; // dropped outside the board: nothing changes
 
     let finalItems = state.items;
-    // The card under the pointer: for a selection, the one that stands for the block.
-    const activeId = state.lead ?? state.activeIds[0]!;
+    const activeId = state.activeIds[0]!;
     const col = findColumn(finalItems, activeId);
     if (col === null) return;
     const target = parseDndId(over.id);
@@ -210,30 +154,22 @@ export function useBoardDnd(
       }
     }
 
-    if (state.lead !== null) finalItems = expandBlock(finalItems, state.lead, state.activeIds);
-
     const list = finalItems.get(col) ?? [];
-    const index = list.indexOf(state.activeIds[0]!);
+    const index = list.indexOf(activeId);
     const afterCardId = index > 0 ? (list[index - 1] ?? null) : null;
-    // No change: back where it started (for a selection, only if it already sat together there).
-    if (!state.gathered && col === state.originColumn && afterCardId === state.originAfter) return;
+    if (col === state.originColumn && afterCardId === state.originAfter) return; // no change
 
     setSettle({ items: finalItems, base: board });
-    if (state.group || state.lead !== null) {
-      onMoveGroup({ cardIds: state.activeIds, toColumnId: col, afterCardId }, () => setSettle(null), state.group ? 'folder' : 'selection');
-    } else {
-      onMove({ cardId: activeId, toColumnId: col, afterCardId }, () => setSettle(null));
-    }
+    if (state.group) onMoveGroup({ cardIds: state.activeIds, toColumnId: col, afterCardId }, () => setSettle(null));
+    else onMove({ cardId: activeId, toColumnId: col, afterCardId }, () => setSettle(null));
   };
 
   const onDragCancel = () => finish();
 
   return {
     items,
-    /** The dragged card, the one under the pointer for a selection (null while a folder is dragged). */
-    activeId: drag && !drag.group ? (drag.lead ?? drag.activeIds[0]!) : null,
-    /** How many cards the dragged card carries (itself included). */
-    activeCount: drag?.activeIds.length ?? 0,
+    /** The dragged card (null while a folder is dragged). */
+    activeId: drag && !drag.group ? drag.activeIds[0]! : null,
     /** The dragged folder: its work card and how many tickets come along. */
     activeGroup: drag?.group ? { parentId: drag.group.parentId, count: drag.activeIds.length } : null,
     isDragging: drag !== null,

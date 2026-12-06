@@ -48,7 +48,6 @@ export function NewTicketDialog({ mode, preset, onClose }: { mode: NewTicketMode
   // card also keeps that work card over Claude's suggestion.
   const keep = (f: TicketFields) => ({
     columnId: f.columnId,
-    assigneeId: f.assigneeId,
     ...(preset?.parentId !== undefined ? { kind: 'ticket' as const, parentId: preset.parentId } : {}),
   });
   const [suggestion, setSuggestion] = useState<TicketDraft | null>(null);

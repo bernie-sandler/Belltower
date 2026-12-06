@@ -5,7 +5,6 @@ import { useConfig, useTeams } from '../../api/config';
 import { useIsAdmin, useMe } from '../../api/me';
 import { useAiStatus } from '../../api/tickets';
 import { errorMessage } from '../../api/errors';
-import { useLiveEvents } from '../../api/liveEvents';
 import { useLiveRefresh } from '../../api/liveRefresh';
 import { backgroundOf } from '../../lib/navigation';
 import { setAppTimeZone } from '../../lib/time';
@@ -38,10 +37,8 @@ const AccountPage = lazy(() => import('../account/AccountPage').then((m) => ({ d
  * (who you are, whether you're an admin) before showing any admin-only part.
  */
 export function AppShell() {
-  // The board (and the rest that shows tickets) refetches in the background, and at once when the
-  // server says something changed.
+  // The board (and the rest that shows tickets) refetches in the background.
   useLiveRefresh();
-  useLiveEvents();
   const config = useConfig();
   const me = useMe();
   const [labelsOpen, setLabelsOpen] = useState(false);

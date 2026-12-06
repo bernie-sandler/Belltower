@@ -1,19 +1,16 @@
 import cookie from '@fastify/cookie';
 import multipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
-import { TAB_HEADER } from '@tt/shared';
 import Fastify, { LogController, type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import { sep } from 'node:path';
 import type { AuthState } from './auth/bootstrap';
 import type { LoginRateLimiter } from './auth/rateLimit';
 import type { Config } from './config';
 import { AppError } from './errors';
-import { LiveEvents, tabIdOf } from './http/events';
 import { installGuard, isApiRequest } from './http/guard';
 import { registerAuthRoutes } from './http/routes/auth';
 import { registerBoardRoutes } from './http/routes/board';
 import { registerCardPartRoutes } from './http/routes/cardParts';
-import { registerEventRoutes } from './http/routes/events';
 import { registerNotificationRoutes } from './http/routes/notifications';
 import { registerOidcRoutes } from './http/routes/oidc';
 import { registerPhase3Routes } from './http/routes/phase3';
@@ -103,24 +100,6 @@ export async function buildApp(deps: AppDeps, logger: FastifyBaseLogger): Promis
     }
   });
 
-  // Live updates (http/events.ts): every change made through /api, and tickets the timers file.
-  const live = new LiveEvents();
-  const CHANGES = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-  app.addHook('onResponse', async (req, reply) => {
-    if (!CHANGES.has(req.method) || !isApiRequest(req) || reply.statusCode >= 400) return;
-    const path = req.url.split('?', 1)[0]!;
-    if (path.startsWith('/api/auth/') || path.startsWith('/api/ai/')) return; // signing in, drafting: nothing on the board changed
-    live.changed(tabIdOf(req.headers[TAB_HEADER]));
-  });
-  const emit = deps.baseCtx.emit;
-  deps.baseCtx.emit = (event) => {
-    emit?.(event);
-    // No actor: not a request (those signal above) but the recurring templates.
-    if (event.type === 'card_created' && !event.actor) live.changed(null);
-  };
-  // Open streams would keep close() waiting: end them first.
-  app.addHook('preClose', async () => live.close());
-
   app.setErrorHandler((err, req, reply) => {
     if (err instanceof AppError) {
       if (err.status === 429 && typeof err.extra.retryAfterSec === 'number') {
@@ -156,7 +135,6 @@ export async function buildApp(deps: AppDeps, logger: FastifyBaseLogger): Promis
   registerNotificationRoutes(app, deps);
   registerSubmitRoutes(app, deps);
   registerV1Routes(app, deps);
-  registerEventRoutes(app, live);
 
   if (config.webDistDir) {
     await app.register(fastifyStatic, {

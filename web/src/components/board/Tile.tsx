@@ -2,7 +2,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { PRIORITY_CODES, PRIORITY_LABELS, SEVERITY_CODES, SEVERITY_LABELS, type CardTile, type Label } from '@tt/shared';
 import { Ban, Clock, Ellipsis, FolderOpen, Link2, Paperclip, SquareCheckBig } from 'lucide-react';
-import { memo, useCallback, useRef, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
+import { memo, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import { goneSuffix, usePerson } from '../../api/assignees';
 import { useDefaultResolution } from '../../api/board';
 import { useTeams } from '../../api/config';
@@ -28,14 +28,12 @@ interface TileViewProps {
   pending?: boolean;
   /** The floating copy under the pointer while dragging. */
   overlay?: boolean;
-  /** On the overlay: how many cards are being dragged, when more than one. */
-  stackCount?: number;
   /** A ⋯ button sits over the tile's top-right corner: keep text clear of it. */
   hasMenu?: boolean;
 }
 
 /** Presentational tile: labels, title, badges. Used on the board and in the drag overlay. */
-export function TileView({ tile, labelsById, now, pending, overlay, stackCount, hasMenu }: TileViewProps) {
+export function TileView({ tile, labelsById, now, pending, overlay, hasMenu }: TileViewProps) {
   const labels = tile.labelIds
     .map((id) => labelsById.get(id))
     .filter((l): l is Label => l !== undefined)
@@ -68,15 +66,9 @@ export function TileView({ tile, labelsById, now, pending, overlay, stackCount, 
         tile.priority && `prio-${tile.priority}`,
         pending && 'is-pending',
         overlay && 'is-overlay',
-        (stackCount ?? 0) > 1 && 'is-stack',
         hasMenu && 'has-menu',
       )}
     >
-      {(stackCount ?? 0) > 1 ? (
-        <span className="tile-stack-count" aria-hidden>
-          {stackCount}
-        </span>
-      ) : null}
       {tile.priority && <span className="tile-prio" aria-hidden />}
       {labels.length > 0 && (
         <div className="tile-labels">
@@ -195,47 +187,31 @@ interface SortableTileProps {
   labelsById: Map<number, Label>;
   now: number;
   menuOpen: boolean;
-  /** Part of the multi-selection. */
-  selected: boolean;
   onOpen: (id: number) => void;
-  /** `point`: where a right-click happened (the menu opens there); none for ⋯ or the keyboard. */
-  onMenu: (id: number, anchor: HTMLElement, point?: { x: number; y: number }) => void;
-  onToggleSelect: (id: number) => void;
+  onMenu: (id: number, anchor: HTMLElement) => void;
 }
 
 // The "⋯" button must not start a drag or open the card.
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
 /**
- * A draggable tile: tap/click opens the card, Ctrl/⌘-click adds it to the selection, long-press
- * (touch) or drag (mouse) moves it, right-click (or the Menu key / Shift+F10) opens its menu.
- * The drag/open target (dnd-kit's activator, role=button) and the ⋯ button (touch screens only)
- * are siblings, so the menu button isn't nested inside another button and screen readers
- * (VoiceOver) can reach it.
+ * A draggable tile: tap/click opens the card, long-press (touch) or drag (mouse) moves it.
+ * The drag/open target (dnd-kit's activator, role=button) and the ⋯ button are siblings, so the
+ * menu button isn't nested inside another button and screen readers (VoiceOver) can reach it.
  */
 export const SortableTile = memo(function SortableTile({
   tile,
   labelsById,
   now,
   menuOpen,
-  selected,
   onOpen,
   onMenu,
-  onToggleSelect,
 }: SortableTileProps) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: cardDndId(tile.id),
     data: { type: 'card', cardId: tile.id },
     transition: { duration: 150, easing: 'ease' },
   });
-  const activatorRef = useRef<HTMLDivElement | null>(null);
-  const setActivator = useCallback(
-    (el: HTMLDivElement | null) => {
-      activatorRef.current = el;
-      setActivatorNodeRef(el);
-    },
-    [setActivatorNodeRef],
-  );
 
   const style: CSSProperties = {
     transform: CSS.Translate.toString(transform),
@@ -247,22 +223,10 @@ export const SortableTile = memo(function SortableTile({
     // During a keyboard drag Enter drops the card (dnd-kit's document listener runs after this
     // one), so it must not also open it.
     if (isBoardDragging()) return;
-    if (e.target !== e.currentTarget || e.defaultPrevented) return;
-    if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
-      e.preventDefault();
-      onMenu(tile.id, e.currentTarget);
-    } else if (e.key === 'Enter') {
+    if (e.key === 'Enter' && !e.defaultPrevented && e.target === e.currentTarget) {
       e.preventDefault();
       onOpen(tile.id);
     }
-  };
-
-  const onContextMenu = (e: MouseEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    if (isBoardDragging() || !activatorRef.current) return;
-    // A menu key press can come through as a contextmenu at (0, 0): open by the tile then.
-    const point = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : undefined;
-    onMenu(tile.id, activatorRef.current, point);
   };
 
   const menuButton = (
@@ -289,24 +253,21 @@ export const SortableTile = memo(function SortableTile({
     <div
       ref={setNodeRef}
       style={style}
-      className={cls('tile-slot', isDragging && 'is-placeholder', selected && 'is-selected')}
+      className={cls('tile-slot', isDragging && 'is-placeholder')}
       data-card-id={tile.id}
-      onContextMenu={onContextMenu}
+      onContextMenu={(e) => e.preventDefault()}
     >
       <div
-        ref={setActivator}
+        ref={setActivatorNodeRef}
         className="tile-activator"
         {...attributes}
         {...listeners}
         aria-roledescription="card"
         onKeyDown={onKeyDown}
-        onClick={(e) => {
-          if (justDropped()) return;
-          if (e.ctrlKey || e.metaKey) onToggleSelect(tile.id);
-          else onOpen(tile.id);
+        onClick={() => {
+          if (!justDropped()) onOpen(tile.id);
         }}
       >
-        {selected && <span className="visually-hidden">Selected: </span>}
         <TileView tile={tile} labelsById={labelsById} now={now} hasMenu />
       </div>
       {menuButton}

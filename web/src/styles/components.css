@@ -370,36 +370,6 @@ textarea.input {
   outline-offset: 4px;
 }
 
-.swatches-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-/* Any other color: the native picker sized as a swatch, and a #hex / rgb() field. */
-.swatch-custom {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.swatch-picker {
-  padding: 2px;
-  border: 1px solid var(--border-input);
-  background: none;
-  cursor: pointer;
-}
-
-.swatch-hex {
-  width: 9em;
-  font-family: var(--mono);
-}
-
-.swatch-hex[aria-invalid='true'] {
-  border-color: var(--danger);
-}
-
 /* ---------- popovers & menus ---------- */
 
 .popover {

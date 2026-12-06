@@ -18,8 +18,6 @@ export type MenuEntry = MenuItem | 'separator';
 
 interface MenuProps {
   anchor: HTMLElement;
-  /** Open at this viewport point (a right-click), not under the anchor. */
-  point?: { x: number; y: number } | null;
   onClose: () => void;
   items: MenuEntry[];
   label: string;
@@ -41,11 +39,10 @@ function onMenuKeyDown(e: KeyboardEvent<HTMLDivElement>) {
   items[next]?.focus();
 }
 
-export function Menu({ anchor, point, onClose, items, label, placement = 'bottom-end' }: MenuProps) {
+export function Menu({ anchor, onClose, items, label, placement = 'bottom-end' }: MenuProps) {
   return (
     <Popover
       anchor={anchor}
-      point={point}
       onClose={onClose}
       role="menu"
       ariaLabel={label}
