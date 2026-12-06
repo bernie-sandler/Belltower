@@ -3,7 +3,8 @@
 //  - Errors become ApiError { status, code, body } using the server's { error, message } shape.
 //  - A 401 'unauthenticated' anywhere notifies the auth layer (back to the login page, no reload).
 
-import { CSRF_HEADER, CSRF_VALUE, PASSIVE_HEADER } from '@tt/shared';
+import { CSRF_HEADER, CSRF_VALUE, PASSIVE_HEADER, TAB_HEADER } from '@tt/shared';
+import { randomToken } from '../lib/ids';
 import type { ApiError as ApiErrorBody } from '@tt/shared';
 
 export class ApiError extends Error {
@@ -57,6 +58,9 @@ export function passively<T>(start: () => T): T {
   }
 }
 
+/** This page load, in live updates (api/liveEvents.ts): a tab skips refreshing for its own changes. */
+export const TAB_ID = randomToken(8);
+
 /** `keepalive` lets a small request finish after the page is hidden or closed. */
 export async function request<T>(
   method: Method,
@@ -66,7 +70,10 @@ export async function request<T>(
   opts: { keepalive?: boolean } = {},
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (method !== 'GET') headers[CSRF_HEADER] = CSRF_VALUE;
+  if (method !== 'GET') {
+    headers[CSRF_HEADER] = CSRF_VALUE;
+    headers[TAB_HEADER] = TAB_ID;
+  }
   if (method === 'GET' && (passiveDepth > 0 || (signal && passiveSignals.has(signal)))) {
     headers[PASSIVE_HEADER] = '1';
     if (signal) passiveSignals.add(signal);

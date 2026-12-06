@@ -10,19 +10,17 @@ import {
   type UniqueIdentifier,
 } from '@dnd-kit/core';
 import type { BoardResponse, CardTile } from '@tt/shared';
-import { Archive, ArrowRightLeft, ExternalLink, Trash2 } from 'lucide-react';
+import { Archive, ArrowRightLeft, ExternalLink, SquareCheck, SquareMinus, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router';
 import { completionBlocked, sortedColumns, useBoard } from '../../api/board';
-import { useArchiveCard } from '../../api/cardParts';
 import { useTeams } from '../../api/config';
-import { useDeleteCard, useCompleteCard,
-  useMoveCard, useMoveCards, useRestoreCard } from '../../api/cards';
+import { useArchiveCard, useDeleteCard, useMoveCard, useMoveCards, useRestoreCard } from '../../api/cards';
 import { errorMessage } from '../../api/errors';
 import { useIsRestricted, useMe } from '../../api/me';
 import { cls } from '../../lib/cls';
-import { useShortcut } from '../../lib/keyboard';
+import { useEscapeFallback, useShortcut } from '../../lib/keyboard';
 import { useOpenCard } from '../../lib/navigation';
 import { useNow } from '../../lib/time';
 import { useCollapsedGroups } from '../../lib/groups';
@@ -48,7 +46,9 @@ import {
   parseGroupDndId,
 } from './dnd';
 import { TileView } from './Tile';
+import { inBoardOrder } from './selection';
 import { findColumn, useBoardDnd } from './useBoardDnd';
+import { useOfferChildren } from './useOfferChildren';
 
 // Stable empty lists, so memoized columns don't re-render just because `?? []` made a new array.
 const NO_IDS: number[] = [];
@@ -81,7 +81,6 @@ function BoardView({ board }: { board: BoardResponse }) {
   const isMobile = useIsMobile();
   const moveCard = useMoveCard();
   const moveCards = useMoveCards();
-  const completeCard = useCompleteCard();
   const deleteCard = useDeleteCard();
   const undelete = useRestoreCard('undelete');
   const archive = useArchiveCard();
@@ -117,6 +116,34 @@ function BoardView({ board }: { board: BoardResponse }) {
     return map;
   }, [board.cards]);
 
+  // ---- multi-selection (Ctrl/⌘-click, or Select in a card's menu) ----
+
+  const [selection, setSelection] = useState<ReadonlySet<number>>(() => new Set());
+  const selectionRef = useRef(selection);
+  selectionRef.current = selection;
+  const getSelection = useCallback(() => selectionRef.current, []);
+  const clearSelection = useCallback(() => setSelection((s) => (s.size ? new Set() : s)), []);
+  const toggleSelect = useCallback(
+    (id: number) =>
+      setSelection((s) => {
+        const next = new Set(s);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      }),
+    [],
+  );
+  // Only cards on show can be selected: ones that left the board (archived, deleted) or that the
+  // filter now hides leave the selection, so a drag and Move to… move exactly what the bar counts.
+  useEffect(() => {
+    const shown = new Set(visibleBoard.cards.map((c) => c.id));
+    setSelection((s) => {
+      const kept = [...s].filter((id) => shown.has(id));
+      return kept.length === s.size ? s : new Set(kept);
+    });
+  }, [visibleBoard]);
+  useEscapeFallback(clearSelection, selection.size > 0);
+  const offerChildren = useOfferChildren();
+
   const dnd = useBoardDnd(visibleBoard, columns, (move, onSettled) => {
     const blocked = completionBlocked(board, move.cardId, move.toColumnId);
     if (blocked) {
@@ -131,33 +158,19 @@ function BoardView({ board }: { board: BoardResponse }) {
     moveCard.mutate(move, {
       onSettled,
       onSuccess: () => {
+        // Into Done, a work card with open tickets offers to complete them; elsewhere, to bring them.
+        if (tile && tile.columnId !== move.toColumnId) offerChildren([tile.id], move.toColumnId);
         if (intoDone && !offerTickets) {
           toast(`“${tile.title}” is done.`, {
             kind: 'success',
             action: { label: 'Add resolution', onClick: () => shell.openResolution(tile.id) },
           });
         }
-        if (!offerTickets) return;
-        const n = tile.childOpen;
-        toast(`“${tile.title}” is done. ${n} ticket${n === 1 ? '' : 's'} still open.`, {
-          kind: 'info',
-          action: {
-            label: `Complete ${n === 1 ? 'it' : `all ${n}`}`,
-            onClick: () =>
-              completeCard.mutate(
-                { id: tile.id, includeChildren: true },
-                {
-                  onSuccess: (res) => toast(`Completed ${res.completed.length} ticket${res.completed.length === 1 ? '' : 's'}`, { kind: 'success' }),
-                  onError: (err) => toast(errorMessage(err), { kind: 'warning' }),
-                },
-              ),
-          },
-        });
       },
     });
-  }, (move, onSettled) => {
-    // A folder: all its tickets or none. The server moves them in one transaction; this just saves
-    // the round trip when one blocked ticket is already known to keep the folder out of Done.
+  }, (move, onSettled, kind) => {
+    // A folder or a selection: all of them or none. The server moves them in one transaction; this
+    // just saves the round trip when one blocked card is already known to keep them out of Done.
     const blocked = move.cardIds.map((id) => completionBlocked(board, id, move.toColumnId)).find((m) => m !== null);
     if (blocked) {
       toast(blocked, { kind: 'warning' });
@@ -167,19 +180,26 @@ function BoardView({ board }: { board: BoardResponse }) {
     const target = board.columns.find((c) => c.id === move.toColumnId);
     const intoDone = target?.role === 'done' && board.cards.some((c) => move.cardIds.includes(c.id) && c.columnId !== target.id);
     const n = move.cardIds.length;
+    const what = kind === 'folder' ? 'ticket' : 'card';
+    const changedColumn = move.cardIds.filter((id) => tilesById.get(id)?.columnId !== move.toColumnId);
     moveCards.mutate(move, {
       onSettled,
       onSuccess: () => {
-        if (intoDone) toast(`${n} ticket${n === 1 ? ' is' : 's are'} done.`, { kind: 'success' });
+        if (intoDone) toast(`${n} ${what}${n === 1 ? ' is' : 's are'} done.`, { kind: 'success' });
+        if (kind === 'selection') {
+          clearSelection();
+          offerChildren(changedColumn, move.toColumnId);
+        }
       },
     });
-  });
+  }, getSelection);
 
   const [composerColumn, setComposerColumn] = useState<number | null>(null);
   const [addingColumn, setAddingColumn] = useState(false);
   const restricted = useIsRestricted();
-  const [tileMenu, setTileMenu] = useState<{ cardId: number; anchor: HTMLElement } | null>(null);
-  const [moveTarget, setMoveTarget] = useState<number | null>(null);
+  const [tileMenu, setTileMenu] = useState<{ cardId: number; anchor: HTMLElement; point?: { x: number; y: number } } | null>(null);
+  /** Move to… for one card, or for the selection (in board order). */
+  const [moveTarget, setMoveTarget] = useState<{ cardId: number; cardIds?: number[] } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<number | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -270,7 +290,14 @@ function BoardView({ board }: { board: BoardResponse }) {
 
   // ---- tile actions ----
 
-  const onTileMenu = useCallback((cardId: number, anchor: HTMLElement) => setTileMenu({ cardId, anchor }), []);
+  const onTileMenu = useCallback(
+    (cardId: number, anchor: HTMLElement, point?: { x: number; y: number }) => setTileMenu({ cardId, anchor, point }),
+    [],
+  );
+  const moveSelection = useCallback(() => {
+    const ids = inBoardOrder(visibleBoard, selectionRef.current);
+    if (ids.length) setMoveTarget({ cardId: ids[0]!, cardIds: ids });
+  }, [visibleBoard]);
 
   function confirmDelete(id: number) {
     deleteCard.mutate(id, {
@@ -379,6 +406,8 @@ function BoardView({ board }: { board: BoardResponse }) {
               onOpenCard={openCard}
               onTileMenu={onTileMenu}
               menuCardId={tileMenu?.cardId ?? null}
+              selectedIds={selection}
+              onToggleSelect={toggleSelect}
               registerElement={registerElement}
             />
           ))}
@@ -397,7 +426,7 @@ function BoardView({ board }: { board: BoardResponse }) {
         {createPortal(
           <DragOverlay dropAnimation={dropAnimation}>
             {activeTile ? (
-              <TileView tile={activeTile} labelsById={labelsById} now={now} overlay />
+              <TileView tile={activeTile} labelsById={labelsById} now={now} overlay stackCount={dnd.activeCount} />
             ) : dnd.activeGroup ? (
               <GroupHeaderView parent={tilesById.get(dnd.activeGroup.parentId)} count={dnd.activeGroup.count} overlay />
             ) : null}
@@ -406,14 +435,32 @@ function BoardView({ board }: { board: BoardResponse }) {
         )}
       </DndContext>
 
-      {tileMenu && menuTile && (
+      {tileMenu && menuTile && selection.size > 1 && selection.has(menuTile.id) && (
         <Menu
           anchor={tileMenu.anchor}
+          point={tileMenu.point}
+          onClose={() => setTileMenu(null)}
+          label={`Actions for ${selection.size} selected cards`}
+          items={[
+            { key: 'move', label: `Move ${selection.size} cards to…`, icon: <ArrowRightLeft size={16} />, onSelect: moveSelection },
+            { key: 'deselect', label: 'Deselect this card', icon: <SquareMinus size={16} />, onSelect: () => toggleSelect(menuTile.id) },
+            { key: 'clear', label: 'Clear selection', icon: <X size={16} />, onSelect: clearSelection },
+          ]}
+        />
+      )}
+
+      {tileMenu && menuTile && !(selection.size > 1 && selection.has(menuTile.id)) && (
+        <Menu
+          anchor={tileMenu.anchor}
+          point={tileMenu.point}
           onClose={() => setTileMenu(null)}
           label={`Actions for “${menuTile.title}”`}
           items={[
             { key: 'open', label: 'Open', icon: <ExternalLink size={16} />, onSelect: () => openCard(menuTile.id) },
-            { key: 'move', label: 'Move to…', icon: <ArrowRightLeft size={16} />, onSelect: () => setMoveTarget(menuTile.id) },
+            { key: 'move', label: 'Move to…', icon: <ArrowRightLeft size={16} />, onSelect: () => setMoveTarget({ cardId: menuTile.id }) },
+            selection.has(menuTile.id)
+              ? { key: 'select', label: 'Deselect', icon: <SquareMinus size={16} />, onSelect: () => toggleSelect(menuTile.id) }
+              : { key: 'select', label: 'Select', hint: 'Or Ctrl/⌘-click cards', icon: <SquareCheck size={16} />, onSelect: () => toggleSelect(menuTile.id) },
             ...(menuTileDone
               ? [
                   {
@@ -436,7 +483,29 @@ function BoardView({ board }: { board: BoardResponse }) {
         />
       )}
 
-      {moveTarget !== null && <MoveToSheet cardId={moveTarget} onClose={() => setMoveTarget(null)} />}
+      {moveTarget !== null && (
+        <MoveToSheet
+          cardId={moveTarget.cardId}
+          cardIds={moveTarget.cardIds}
+          onClose={() => setMoveTarget(null)}
+          onMoved={moveTarget.cardIds ? clearSelection : undefined}
+        />
+      )}
+
+      {selection.size > 0 && (
+        <div className="selection-bar" role="region" aria-label="Selected cards">
+          <span className="selection-bar-count" aria-live="polite">
+            {selection.size} selected
+          </span>
+          <button type="button" className="btn btn-sm" onClick={moveSelection}>
+            <ArrowRightLeft size={14} aria-hidden /> Move to…
+          </button>
+          <button type="button" className="btn btn-sm btn-subtle" onClick={clearSelection}>
+            <X size={14} aria-hidden /> Clear
+          </button>
+          <span className="selection-bar-hint muted small">Drag a selected card to move them all · Esc clears</span>
+        </div>
+      )}
 
       {deleteTarget !== null && (
         <ConfirmDialog

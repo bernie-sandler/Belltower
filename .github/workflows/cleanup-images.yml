@@ -54,7 +54,7 @@ jobs:
 
       # A tag on an image that has other tags (sha-* on a version image) is removed without deleting the image.
       - name: Delete old release candidates and sha-* tags
-        uses: dataaxiom/ghcr-cleanup-action@d52806a0dc70b430571a37da1fde39733ffd640f # v1.2.2
+        uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           owner: ${{ github.repository_owner }}
@@ -67,7 +67,7 @@ jobs:
       # Only images older than an hour, so the platform layers of a build that is still pushing (and so not yet
       # tagged) are left alone.
       - name: Delete untagged images
-        uses: dataaxiom/ghcr-cleanup-action@d52806a0dc70b430571a37da1fde39733ffd640f # v1.2.2
+        uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           owner: ${{ github.repository_owner }}

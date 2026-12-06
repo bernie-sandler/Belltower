@@ -24,6 +24,11 @@ describe('ticket form', () => {
     expect(body).toMatchObject({ columnId: 2, checklist: ['a', 'b'], parentId: 9, dueDate: '2026-11-01', aiDrafted: true });
   });
 
+  it('sends the assignee only when one is picked', () => {
+    expect(toCreateBody({ ...emptyTicket(), title: 'T', assigneeId: 3 }, false)).toMatchObject({ assigneeId: 3 });
+    expect(toCreateBody({ ...emptyTicket(), title: 'T' }, false)).not.toHaveProperty('assigneeId');
+  });
+
   it('never sends a parent for a work card', () => {
     expect(toCreateBody({ ...emptyTicket(), title: 'W', kind: 'work', parentId: 9 }, false)).not.toHaveProperty('parentId');
   });

@@ -14,15 +14,14 @@ import {
   type Priority,
   type Severity,
 } from '@tt/shared';
-import { CircleCheck, Clock, Flag, Grid3x3, OctagonAlert, UserRound, X } from 'lucide-react';
+import { CircleCheck, Clock, Flag, Grid3x3, OctagonAlert, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { goneSuffix, usePerson } from '../../api/assignees';
 import { useTeams } from '../../api/config';
 import { useUpdateCard, type CardPatch } from '../../api/cards';
-import { canSeeTags, useMe, useUsers } from '../../api/me';
 import { cls } from '../../lib/cls';
 import { dueStatus, formatDateTime, formatDue, fromLocalInput, toLocalInput, useNow } from '../../lib/time';
 import { toast } from '../../lib/toast';
+import { AssigneeSelect } from '../assignees/AssigneeSelect';
 import { Popover } from '../common/Popover';
 import { LevelPicker } from './LevelPicker';
 import { PRIORITY_OPTIONS, SEVERITY_OPTIONS } from './levelOptions';
@@ -96,52 +95,16 @@ export function CardFields({ card, readOnly }: { card: CardDetail; readOnly: boo
   );
 }
 
-/**
- * Who has the card: active people, "Unassigned", and an "Assign to me" shortcut. Someone who was
- * deactivated (or deleted) while assigned still shows (they can be replaced or removed, not picked again).
- */
+/** Who has the card (with Teams on). */
 function AssigneeField({ card, readOnly, onSave }: { card: CardDetail; readOnly: boolean; onSave: (p: CardPatch) => void }) {
-  const me = useMe().data;
-  const users = useUsers();
-  // A tag-restricted member is only offered cards with one of their tags (the current assignee always shows).
-  const active = (users.data ?? []).filter((u) => !u.disabled && (u.id === card.assigneeId || canSeeTags(u, card.labelIds)));
-  const current = usePerson(card.assigneeId);
-  const id = `assignee-${card.id}`;
   return (
-    <div className="field-inline assignee-field">
-      <label className="field-inline-label" htmlFor={id}>
-        <UserRound size={14} aria-hidden /> Assignee
-      </label>
-      <select
-        id={id}
-        className="input"
-        value={card.assigneeId ?? ''}
-        disabled={readOnly}
-        onChange={(e) => onSave({ assigneeId: e.target.value ? Number(e.target.value) : null })}
-      >
-        <option value="">Unassigned</option>
-        {active.map((u) => (
-          <option key={u.id} value={u.id}>
-            {u.id === me?.id ? `${u.displayName} (me)` : u.displayName}
-          </option>
-        ))}
-        {current?.disabled && (
-          <option value={current.id} disabled>
-            {`${current.displayName}${goneSuffix(current)}`}
-          </option>
-        )}
-        {card.assigneeId !== null && !current && (
-          <option value={card.assigneeId} disabled>
-            {users.isPending ? 'Loading…' : 'Someone no longer listed'}
-          </option>
-        )}
-      </select>
-      {!readOnly && me && !me.disabled && card.assigneeId !== me.id && canSeeTags(me, card.labelIds) && (
-        <button type="button" className="btn btn-sm" onClick={() => onSave({ assigneeId: me.id })}>
-          Assign to me
-        </button>
-      )}
-    </div>
+    <AssigneeSelect
+      id={`assignee-${card.id}`}
+      value={card.assigneeId}
+      labelIds={card.labelIds}
+      disabled={readOnly}
+      onChange={(assigneeId) => onSave({ assigneeId })}
+    />
   );
 }
 

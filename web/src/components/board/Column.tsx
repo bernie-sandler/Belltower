@@ -35,9 +35,12 @@ interface Props {
   onOpenComposer: (columnId: number) => void;
   onCloseComposer: () => void;
   onOpenCard: (id: number) => void;
-  onTileMenu: (id: number, anchor: HTMLElement) => void;
+  onTileMenu: (id: number, anchor: HTMLElement, point?: { x: number; y: number }) => void;
   /** The card whose ⋯ menu is open (for aria-expanded), if any. */
   menuCardId: number | null;
+  /** The multi-selection. */
+  selectedIds: ReadonlySet<number>;
+  onToggleSelect: (id: number) => void;
   registerElement: (columnId: number, el: HTMLElement | null) => void;
 }
 
@@ -58,6 +61,8 @@ export const Column = memo(function Column({
   onOpenCard,
   onTileMenu,
   menuCardId,
+  selectedIds,
+  onToggleSelect,
   registerElement,
 }: Props) {
   // The whole column accepts drops, so empty columns and the header area work as targets.
@@ -141,8 +146,10 @@ export const Column = memo(function Column({
                   labelsById={labelsById}
                   now={now}
                   menuOpen={menuCardId === row.id}
+                  selected={selectedIds.has(row.id)}
                   onOpen={onOpenCard}
                   onMenu={onTileMenu}
+                  onToggleSelect={onToggleSelect}
                 />
                 {row.group && (
                   <button

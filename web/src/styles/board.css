@@ -353,6 +353,77 @@
   background: var(--raised-hover);
 }
 
+/* A mouse: the card menu opens with a right-click (or the Menu key / Shift+F10), so no ⋯. */
+@media (hover: hover) and (pointer: fine) {
+  .tile-menu-btn {
+    display: none;
+  }
+
+  .tile.has-menu .tile-labels,
+  .tile.has-menu .tile-title {
+    padding-right: 0;
+  }
+}
+
+/* Multi-selection: a ring on each selected card; while one is dragged the others ride under it. */
+.tile-slot.is-selected .tile {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.tile.is-stack {
+  overflow: visible;
+  box-shadow:
+    5px 5px 0 -1px var(--tile),
+    5px 5px 0 0 var(--border),
+    var(--shadow-drag);
+}
+
+.tile-stack-count {
+  position: absolute;
+  z-index: 2;
+  top: 4px;
+  right: 4px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--accent);
+  color: var(--on-color);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+}
+
+.selection-bar {
+  position: fixed;
+  z-index: 150;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 24px);
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--raised);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  transform: translateX(-50%);
+}
+
+.selection-bar-count {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .selection-bar-hint {
+    display: none;
+  }
+}
+
 /* Touch screens (incl. an iPad with a trackpad, which still reports a coarse pointer). */
 @media (hover: none), (pointer: coarse) {
   .tile {

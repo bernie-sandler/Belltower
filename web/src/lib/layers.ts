@@ -165,6 +165,11 @@ export function hasLayers(): boolean {
   return stack.length > 0;
 }
 
+/** A menu, popover, dialog or sheet is open (not just the card view, which has no history entry). */
+export function hasHistoryLayers(): boolean {
+  return stack.some((e) => e.history);
+}
+
 /**
  * Runs `fn` once the history is settled: right away when nothing is pending, otherwise after the
  * in-flight traversal and sentinel reconciliation. Use it for navigation (router push/replace)

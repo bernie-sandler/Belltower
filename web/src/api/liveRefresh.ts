@@ -1,7 +1,8 @@
 // Live refresh: the board, and whatever else shows tickets, refetches in the background, so a
 // ticket filed on the submit page, through the API or by someone else turns up without a reload.
-// Plain polling (no SSE or websocket): every LIVE_REFRESH_MS while the tab is visible, and once as
-// soon as it becomes visible again. A hidden tab keeps only the bell's own poll; when that hears of
+// The server says when something changed (live updates, api/liveEvents.ts), and polling backs that
+// up: every LIVE_REFRESH_MS while the tab is visible (only every STREAMING_TICKS-th tick while the
+// stream delivers), and once as soon as it becomes visible again. A hidden tab keeps only the bell's own poll; when that hears of
 // something new, the bell runs the same refresh before it plays its sound (refreshForNews), so the
 // ticket lands on the board together with the chime.
 //
@@ -108,9 +109,42 @@ export function refreshForNews(qc: QueryClient): Promise<void> {
   return refetch(qc, TICKET_KEYS, true).then(() => undefined);
 }
 
+/** While the live-updates stream works, polling only runs every this many ticks (a minute). */
+export const STREAMING_TICKS = 4;
+let streaming = false;
+let ticksSkipped = 0;
+
+/** Set by the live-updates stream: on once its first event arrives, off when it drops. */
+export function setLiveStream(on: boolean): void {
+  streaming = on;
+  ticksSkipped = 0;
+}
+
+let eventRetry: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * For a live update (someone changed something): refetches the bell and what shows tickets now,
+ * or, if that would get in the way (a drag, a change being saved), as soon as it wouldn't.
+ */
+export function refreshForEvent(qc: QueryClient): void {
+  if (eventRetry !== null) return; // one is already waiting, and will see this change too
+  if (document.visibilityState !== 'visible') return; // the refresh on coming back covers it
+  if (liveRefreshBlocked(qc)) {
+    eventRetry = setTimeout(() => {
+      eventRetry = null;
+      refreshForEvent(qc);
+    }, 500);
+    return;
+  }
+  // A fetch already on its way may have left before the change: start over.
+  void refetch(qc, [qk.notifications, ...TICKET_KEYS], true).then(countTick);
+}
+
 /** One tick: the bell's list and what shows tickets, unless the tab is hidden or it'd get in the way. */
 export function liveRefreshTick(qc: QueryClient): void {
   if (document.visibilityState !== 'visible' || liveRefreshBlocked(qc)) return;
+  if (streaming && ++ticksSkipped < STREAMING_TICKS) return;
+  ticksSkipped = 0;
   // Doesn't cut short a fetch already on its way (a refetch on focus, say).
   void refetch(qc, [qk.notifications, ...TICKET_KEYS], false).then(countTick);
 }
