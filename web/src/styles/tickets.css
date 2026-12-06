@@ -117,6 +117,15 @@
   width: calc(100% - var(--tap) - 4px);
 }
 
+.ticket-parent-field {
+  flex: 1 1 12rem;
+}
+
+.ticket-parent-field .select {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 .ticket-form .field-row .field-inline .input[type='date'] {
   width: auto;
 }

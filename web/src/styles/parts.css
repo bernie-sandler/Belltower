@@ -163,6 +163,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .field-inline-label {
@@ -179,6 +181,8 @@
 .select {
   width: auto;
   min-width: 120px;
+  /* A native select is as wide as its longest option: keep it inside its row. */
+  max-width: 100%;
 }
 
 .due-inputs {

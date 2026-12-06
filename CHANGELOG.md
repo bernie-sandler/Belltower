@@ -29,6 +29,8 @@ the container log on start, and in every backup export.
 - **Any color for a label.** Below the palette, pick a custom color or type a hex code (`#3a1f5c`) or `rgb()`.
 - **A tidier Theme Customizer.** Every color field folds away under **Advanced**, with a strip of the current colors,
   until you open it. Presets, corners and contrast warnings stay in view.
+- **Fix: a long work card title no longer widens Add ticket.** The **Part of** list stays inside the dialog and
+  cuts long titles short, instead of letting the dialog scroll sideways on a phone.
 
 ## 1.7.1: Faster address checks
 
