@@ -136,3 +136,17 @@ test('the card sidebar stays in view while a long card scrolls', async ({ page, 
   await logWork.click();
   await expect(page.getByPlaceholder(/Log work/)).toBeFocused();
 });
+
+test('a long work card title keeps "Part of" inside the Add ticket dialog @mobile', async ({ page, api }) => {
+  const title = unique('Replace every failing drive in the backup NAS and rebuild the RAID array afterwards');
+  await api.createCard({ title, kind: 'work' });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Add ticket' }).click();
+  await page.getByRole('menuitem', { name: /Blank ticket/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'New ticket' });
+  await expect(dialog.getByRole('combobox', { name: /Part of/ })).toHaveValue('');
+  await expect(dialog.locator('option', { hasText: title })).toHaveCount(1);
+  const body = dialog.locator('.modal-body');
+  const [scroll, client] = await body.evaluate((el) => [el.scrollWidth, el.clientWidth]);
+  expect(scroll).toBeLessThanOrEqual(client);
+});
