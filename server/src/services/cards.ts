@@ -1,5 +1,7 @@
 import type {
   BoardResponse,
+  BulkCardsBody,
+  BulkCardsResponse,
   CardKind,
   CardDetail,
   CardSource,
@@ -1004,6 +1006,37 @@ export function restoreCard(ctx: Ctx, id: number): CardDetail {
   });
 }
 
+
+/**
+ * One change to several cards (the selection bar), all or nothing: each card goes through the
+ * same service as a one-card change (visibility, checks, history, notifications), inside one
+ * transaction, so if any card fails (archiving one outside Done, one that's gone) none change.
+ */
+export function bulkCards(ctx: Ctx, body: BulkCardsBody): BulkCardsResponse {
+  return tx(ctx, () => {
+    switch (body.op) {
+      case 'delete':
+        for (const id of body.cardIds) deleteCard(ctx, id);
+        return { cards: body.cardIds.map((id) => getCard(ctx, id)) };
+      case 'undelete':
+        return { cards: body.cardIds.map((id) => undeleteCard(ctx, id)) };
+      case 'archive':
+        return { cards: body.cardIds.map((id) => archiveCard(ctx, id)) };
+      case 'restore':
+        return { cards: body.cardIds.map((id) => restoreCard(ctx, id)) };
+      case 'update':
+        return { cards: body.updates.map(({ id, ...patch }) => updateCard(ctx, id, patch)) };
+      case 'label':
+        return {
+          cards: body.cardIds.map((id) => {
+            const now = getCard(ctx, id).labelIds;
+            const labelIds = body.add ? [...new Set([...now, body.labelId])] : now.filter((l) => l !== body.labelId);
+            return updateCard(ctx, id, { labelIds });
+          }),
+        };
+    }
+  });
+}
 
 /** Archives every card in the Done column ("Archive all in Done"). Returns how many. */
 export function archiveAllDone(ctx: Ctx): number {

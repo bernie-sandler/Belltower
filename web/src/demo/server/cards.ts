@@ -5,6 +5,8 @@ import {
   PRIORITIES,
   SEVERITIES,
   type BoardResponse,
+  type BulkCardsBody,
+  type BulkCardsResponse,
   type CardDetail,
   type CardKind,
   type CardSource,
@@ -717,6 +719,31 @@ export function restoreCard(ctx: Ctx, id: number): CardDetail {
   card.updatedAt = nowIso(ctx);
   recordEvent(ctx, id, 'restored', { column: columnRef(getColumnRow(ctx, card.columnId)) });
   return getCard(ctx, id);
+}
+
+/** Twin of the server's bulkCards. The demo runs each request on a copy, so a failure changes nothing. */
+export function bulkCards(ctx: Ctx, body: BulkCardsBody): BulkCardsResponse {
+  switch (body.op) {
+    case 'delete':
+      for (const id of body.cardIds) deleteCard(ctx, id);
+      return { cards: body.cardIds.map((id) => getCard(ctx, id)) };
+    case 'undelete':
+      return { cards: body.cardIds.map((id) => undeleteCard(ctx, id)) };
+    case 'archive':
+      return { cards: body.cardIds.map((id) => archiveCard(ctx, id)) };
+    case 'restore':
+      return { cards: body.cardIds.map((id) => restoreCard(ctx, id)) };
+    case 'update':
+      return { cards: body.updates.map(({ id, ...patch }) => updateCard(ctx, id, patch)) };
+    case 'label':
+      return {
+        cards: body.cardIds.map((id) => {
+          const now = getCard(ctx, id).labelIds;
+          const labelIds = body.add ? [...new Set([...now, body.labelId])] : now.filter((l) => l !== body.labelId);
+          return updateCard(ctx, id, { labelIds });
+        }),
+      };
+  }
 }
 
 export function archiveAllDone(ctx: Ctx): number {
