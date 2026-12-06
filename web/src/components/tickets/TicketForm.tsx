@@ -161,7 +161,7 @@ export function TicketForm({ fields, onChange, suggestion, columns, labels, work
           ))}
         </div>
         {fields.kind === 'ticket' && (
-          <label className="field-inline">
+          <label className="field-inline ticket-parent-field">
             <span className="field-inline-label">
               <FolderInput size={14} aria-hidden /> Part of
             </span>
