@@ -47,3 +47,25 @@ describe('ThemeCustomizer color field', () => {
     expect(stored()).toBeNull();
   });
 });
+
+describe('ThemeCustomizer Advanced fold', () => {
+  afterEach(() => act(() => setCustomTheme(EMPTY_THEME)));
+
+  it('keeps every color group inside one closed Advanced section', () => {
+    render(<ThemeCustomizer onClose={() => {}} />);
+    const advanced = screen.getByText('Advanced').closest('details')!;
+    expect(advanced.open).toBe(false);
+    for (const group of ['Surfaces', 'Text', 'Accents']) expect(advanced.contains(screen.getByRole('region', { name: group }))).toBe(true);
+    expect(advanced.contains(screen.getByRole('textbox', { name: 'Accent' }))).toBe(true);
+    expect(advanced.contains(screen.getByRole('textbox', { name: 'Background' }))).toBe(true);
+  });
+
+  it('says "edited" once a color differs from the preset', () => {
+    render(<ThemeCustomizer onClose={() => {}} />);
+    expect(screen.queryByText('edited')).toBeNull();
+    const field = screen.getByRole('textbox', { name: 'Accent' });
+    fireEvent.change(field, { target: { value: '#123456' } });
+    fireEvent.blur(field);
+    expect(screen.getByText('edited')).toBeTruthy();
+  });
+});
