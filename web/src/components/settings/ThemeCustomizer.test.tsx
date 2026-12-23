@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { EMPTY_THEME, setCustomTheme } from '../../lib/customTheme';
+import { setTheme } from '../../lib/theme';
 import { ThemeCustomizer } from './ThemeCustomizer';
 
 /** Types `text` one character at a time, the way a person does. */
@@ -9,6 +10,11 @@ function typeSlowly(input: HTMLElement, text: string) {
 }
 
 const stored = () => JSON.parse(localStorage.getItem('tt:custom-theme') ?? 'null') as { dark: { colors: Record<string, string> } } | null;
+
+// The editor opens in the mode on screen. Pin it, so the tests don't depend on what the test browser
+// reports for prefers-color-scheme.
+beforeEach(() => act(() => setTheme('dark')));
+afterEach(() => act(() => setTheme('system')));
 
 describe('ThemeCustomizer color field', () => {
   afterEach(() => act(() => setCustomTheme(EMPTY_THEME)));
