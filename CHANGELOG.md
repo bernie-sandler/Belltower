@@ -34,6 +34,7 @@ the container log on start, and in every backup export.
   until you open it. Presets, corners and contrast warnings stay in view.
 - **Fix: a long work card title no longer widens Add ticket.** The **Part of** list stays inside the dialog and
   cuts long titles short, instead of letting the dialog scroll sideways on a phone.
+- **Security.** Dependency updates, with fixes for published advisories in glob, minimatch and semver.
 
 ## 1.7.1: Faster address checks
 
