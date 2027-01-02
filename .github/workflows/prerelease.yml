@@ -151,7 +151,11 @@ jobs:
               || notes="$(bash .github/scripts/release-notes.sh Unreleased 2> /dev/null)"; then
               printf '%s\n\n' "$notes" | sed '/^\*\*Full Changelog\*\*/d'
             fi
-            if previous="$(git describe --tags --abbrev=0 --exclude '*-*' 2> /dev/null)"; then
+            # Compare with the highest stable tag below this version. `git describe` would miss it: stable tags sit on
+            # main's merge commits, which aren't in dev's history.
+            previous="$({ git tag -l; echo "v$BASE"; } | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V \
+              | grep -B1 -xF "v$BASE" | head -n1)"
+            if [ "$previous" != "v$BASE" ]; then
               printf '**Full Changelog**: https://github.com/%s/compare/%s...%s\n\n' "$GITHUB_REPOSITORY" "$previous" "$TAG"
             fi
             printf '### Docker image\n\n```\ndocker pull %s:%s\n```\n' "$image" "$VERSION"
